@@ -452,7 +452,7 @@ $("aiAutoTest").onclick=async()=>{
     const vnum=(ver.match(/v(\d+)/)||[])[1];
     let swOk=false,swInfo="aucun cache service worker";
     try{
-      if(typeof caches!=="undefined"){const keys=await caches.keys();const mine=keys.filter(k=>k.startsWith("tondot-v"));swOk=mine.includes("tondot-v"+vnum);swInfo=mine.join(", ")||swInfo;}
+      if(typeof window!=="undefined"&&"caches" in window){const keys=await window.caches.keys();const mine=keys.filter(k=>k.startsWith("tondot-v"));swOk=mine.includes("tondot-v"+vnum);swInfo=mine.join(", ")||swInfo;}
       else if(navigator.serviceWorker){const reg=await navigator.serviceWorker.getRegistration();swOk=!!(reg&&reg.active);swInfo=swOk?"service worker actif (API caches non exposée ici)":"aucun service worker actif";}
       else swInfo="API caches et service worker non exposés dans ce navigateur";
     }catch(e){swInfo=e.message;}
@@ -476,7 +476,7 @@ $("aiAutoTest").onclick=async()=>{
       const okFr=reply.trim().length>0&&sentences<=3&&(words.length<8||fr/words.length>=0.08);
       add(okFr,"7. Génération","français "+(okFr?"oui":"à vérifier")+" · "+sentences+" phrase(s) · "+((Date.now()-t0)/1000).toFixed(1)+" s · "+(gs.ms?Math.round(gs.tokens/(gs.ms/1000))+" tokens/s":"?")+" · « "+reply.slice(0,80)+"… »",reply);
     }else add(false,"7. Génération","non testée","moteur non prêt");
-    let swCached=false;try{if(typeof caches!=="undefined"){const keys=await caches.keys();swCached=keys.some(k=>k.startsWith("tondot-v"));}else if(navigator.serviceWorker){const reg=await navigator.serviceWorker.getRegistration();swCached=!!(reg&&reg.active);}}catch(e){}
+    let swCached=false;try{if(typeof window!=="undefined"&&"caches" in window){const keys=await window.caches.keys();swCached=keys.some(k=>k.startsWith("tondot-v"));}else if(navigator.serviceWorker){const reg=await navigator.serviceWorker.getRegistration();swCached=!!(reg&&reg.active);}}catch(e){}
     add(swCached&&mc.present,"8. Hors ligne","app en cache SW : "+(swCached?"oui":"non")+" · modèle rechargeable sans réseau : "+(mc.present?"oui":"non"));
   }catch(e){fails.push("Auto-test interrompu : "+(e&&e.message?e.message:e));}
   const passed=R.filter(l=>l.startsWith("✅")).length;
