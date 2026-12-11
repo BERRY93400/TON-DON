@@ -1,4 +1,4 @@
-const CACHE = "tondot-v35";
+const CACHE = "tondot-v36";
 const ASSETS = ["./", "index.html", "style.css", "app.js", "ai.js", "ai-worker.js", "manifest.webmanifest", "icon-photo-192.png", "icon-photo-512.png", "assets/accueil.jpg"];
 
 self.addEventListener("install", (event) => {
@@ -56,6 +56,16 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (reqUrl.origin !== self.location.origin) return;
+  /* Code et page : réseau d'abord (jamais de vieux JS), cache en secours hors ligne. */
+  if (/\.(html|js|css)(\?|$)/.test(url.pathname + url.search) || url.pathname.endsWith("/")) {
+    event.respondWith(
+      fetch(event.request).then((response) => {
+        if (response && response.ok) { const copy = response.clone(); caches.open(CACHE).then((cache) => cache.put(event.request, copy)); }
+        return response;
+      }).catch(() => caches.match(event.request, { ignoreSearch: true }))
+    );
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const network = fetch(event.request)
