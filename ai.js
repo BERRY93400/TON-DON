@@ -48,7 +48,9 @@ window.TonDotAI = (function () {
     d.iosVersion = iosMatch ? Number(iosMatch[1]) : null;
     if (!d.gpuPresent) {
       if (d.iosVersion !== null && d.iosVersion < 26) {
-        d.reason = "navigator.gpu absent : WebGPU n'existe sur iPhone qu'à partir d'iOS 26 (Safari 26). Cet appareil déclare iOS " + d.iosVersion + " : mets iOS à jour (Réglages → Général → Mise à jour logicielle), puis ouvre TON-DOT dans Safari ou depuis l'écran d'accueil. L'iPhone lui-même est compatible.";
+        d.reason = "navigator.gpu absent : WebGPU n'existe sur iPhone qu'à partir d'iOS 26 (Safari 26). Ce navigateur déclare iOS " + d.iosVersion + " (un navigateur intégré peut déclarer une version inférieure à l'iOS réel). Vérifie ta version dans Réglages → Général → Informations : si iOS 26+ est installé, la cause probable est le mode Isolement (Lockdown Mode), qui désactive WebGPU — solution ciblée : Réglages → Confidentialité et sécurité → Mode Isolement → Configurer la navigation Web → exclure uniquement berry93400.github.io, puis rouvrir TON-DOT dans Safari. Sinon, mets iOS à jour. L'iPhone lui-même est compatible.";
+      } else if (d.iosVersion !== null && d.iosVersion >= 26) {
+        d.reason = "navigator.gpu absent alors qu'iOS " + d.iosVersion + " prend WebGPU en charge : cause la plus probable, le mode Isolement (Lockdown Mode), qui désactive WebGPU" + (ctx.context === "webview" ? ", aggravée par ce navigateur intégré" : "") + ". Solution ciblée, sans désactiver ta protection : Réglages → Confidentialité et sécurité → Mode Isolement → Configurer la navigation Web → exclure uniquement berry93400.github.io, puis rouvrir TON-DOT dans Safari ou depuis l'écran d'accueil.";
       } else if (ctx.context === "webview") {
         d.reason = "navigator.gpu absent : les navigateurs intégrés aux applications (WKWebView) n'exposent généralement pas WebGPU, même sur un iPhone compatible. Ouvre TON-DOT dans Safari ou depuis l'écran d'accueil.";
       } else {
