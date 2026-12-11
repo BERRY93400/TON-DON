@@ -11,7 +11,7 @@
 <title>TON-DOT — Assistant personnel</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-photo-192.png">
-<link rel="stylesheet" href="style.css?v=41">
+<link rel="stylesheet" href="style.css?v=42">
 </head>
 <body>
 <header>
@@ -157,7 +157,7 @@
 <section class="view" id="view-assistant" style="display:none">
   <section class="card">
     <h2>🧠 IA locale (modèle sur l'appareil)</h2>
-    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v41 · build 2026-12-12 00:27</p>
+    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v42 · build 2026-12-12 00:46</p>
     <p class="empty" id="aiStorage" style="margin-top:2px">Stockage : —</p>
     <p class="empty" id="aiWebgpu" style="margin-top:2px">WebGPU : vérification…</p>
     <div id="aiJournal" class="empty" style="margin-top:6px;white-space:pre-line;font-size:12px;min-height:18px"></div>
@@ -186,11 +186,26 @@
     </div>
   </section>
   <section class="card">
+    <h2>🚀 Missions</h2>
+    <p class="empty">Décris une mission : je la décompose en étapes cochables, avec suivi et rapport. Ou écris « mission : … » dans la discussion.</p>
+    <div class="row" style="margin-top:10px">
+      <input class="action-input" id="missionInput" placeholder="Ex. : lancer mon site, préparer mon voyage…" maxlength="200">
+      <button id="missionAdd">Créer</button>
+    </div>
+    <div id="missionList"></div>
+  </section>
+  <section class="card">
+    <h2>🧠 Mémoire de TON-DOT</h2>
+    <p class="empty">Ce que je retiens de toi, uniquement sur ton appareil. Dis « souviens-toi que … » pour ajouter, « oublie … » pour effacer.</p>
+    <div id="memoryList"></div>
+  </section>
+  <section class="card">
     <h2>🤖 Assistant</h2>
+    <button class="ghost small" id="chatClear" style="margin-bottom:8px">🗑️ Effacer la discussion</button>
     <p class="empty">Sans l'IA locale, l'assistant à règles répond (100 % local). Exemples : « ajoute tâche appeler le garage », « résumé », « programme de demain », « priorités », « tâches en retard ».</p>
     <div id="chatLog" class="chat"></div>
     <div class="row" style="margin-top:10px">
-      <input class="action-input" id="chatInput" placeholder="Écris ta demande en français…" maxlength="500">
+      <input class="action-input" id="chatInput" placeholder="Écris ta demande (français, arabe, anglais)…" maxlength="500">
       <button id="chatSend">➤</button>
     </div>
     <div class="chips">
@@ -291,7 +306,7 @@
 </nav>
 
 <footer>TON-DOT Finale + IA locale — tes données restent sur ton appareil, aucun compte, aucun coût.</footer>
-<script src="ai.js?v=41" defer></script>
-<script src="app.js?v=41" defer></script>
+<script src="ai.js?v=42" defer></script>
+<script src="app.js?v=42" defer></script>
 </body>
 </html>

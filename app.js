@@ -30,6 +30,9 @@ function migrate(raw){
     projects:Array.isArray(s.projects)?s.projects:[],
     history:Array.isArray(s.history)?s.history:[],
     bilans:(s.bilans&&typeof s.bilans==="object")?s.bilans:{},
+    memory:Array.isArray(s.memory)?s.memory.filter(x=>typeof x==="string").slice(0,100):[],
+    missions:Array.isArray(s.missions)?s.missions:[],
+    chatHistory:Array.isArray(s.chatHistory)?s.chatHistory.slice(-200):[],
     profile:Object.assign(defaultProfile(),(s.profile&&typeof s.profile==="object")?s.profile:{})
   };
   if(st.day!==dayKey){st.day=dayKey;st.action="";st.actionDone=false;}
@@ -419,11 +422,92 @@ function assistantReply(raw){
   }
   return "Je n'ai pas compris cette demande. Essaie « aide » pour voir ce que je sais faire (ajouter, terminer, résumé, demain, priorités, retards, décomposer, recherche).";
 }
-function chatAdd(who,text){
+function chatAdd(who,text,persist){
   const log=$("chatLog");
   const div=document.createElement("div");div.className="msg "+who;
   div.textContent=text;log.appendChild(div);log.scrollTop=log.scrollHeight;
+  if(persist!==false&&(who==="user"||who==="bot")){
+    state.chatHistory.push({who:who,text:String(text).slice(0,2000),date:dayKey});
+    if(state.chatHistory.length>200)state.chatHistory=state.chatHistory.slice(-200);
+    save();
+  }
   return div;
+}
+function restoreChat(){
+  state.chatHistory.forEach(m=>chatAdd(m.who,m.text,false));
+}
+/* ===== Mémoire contrôlée par l'utilisateur ===== */
+function memoryReply(v){
+  const low=v.toLowerCase();
+  const remember=v.match(/souviens[- ]toi (?:que |de )?(.+)/i)||v.match(/retiens (?:que )?(.+)/i);
+  if(remember){
+    const fact=remember[1].trim().replace(/[.!]+$/,"");
+    if(fact&&!state.memory.includes(fact)){state.memory.push(fact);save();renderMemory();}
+    return "🧠 C'est noté dans ta mémoire : « "+fact+" ». Dis « que sais-tu de moi » pour la relire, ou « oublie "+fact+" » pour l'effacer.";
+  }
+  const forget=v.match(/oublie (.+)/i);
+  if(forget){
+    const q=forget[1].trim().toLowerCase();
+    const before=state.memory.length;
+    state.memory=state.memory.filter(f=>!f.toLowerCase().includes(q));
+    save();renderMemory();
+    return before>state.memory.length?"🧠 Oublié. Il te reste "+state.memory.length+" souvenir(s).":"Je n'ai pas trouvé ce souvenir.";
+  }
+  if(/(que sais[- ]tu de moi|ta mémoire|tes souvenirs|que retiens[- ]tu)/.test(low)){
+    return state.memory.length?"🧠 Voici ce que je retiens de toi :\n"+state.memory.map((f,i)=>(i+1)+". "+f).join("\n"):"🧠 Ma mémoire est vide. Dis « souviens-toi que … » pour m'apprendre quelque chose.";
+  }
+  return null;
+}
+function renderMemory(){
+  const box=$("memoryList");if(!box)return;
+  box.innerHTML="";
+  if(!state.memory.length){box.innerHTML='<p class="empty">Aucun souvenir. Dis « souviens-toi que … » dans la discussion.</p>';return;}
+  state.memory.forEach((f,i)=>{
+    const row=document.createElement("div");row.className="row";
+    const span=document.createElement("span");span.style.flex="1";span.textContent=f;
+    const del=document.createElement("button");del.className="ghost small";del.textContent="🗑️";
+    del.onclick=()=>{state.memory.splice(i,1);save();renderMemory();};
+    row.appendChild(span);row.appendChild(del);box.appendChild(row);
+  });
+}
+/* ===== Missions : décomposition en étapes ===== */
+function decomposeMission(title){
+  const low=title.toLowerCase();
+  if(/(site|application|app|logiciel|programme|code)/.test(low))return["Définir le besoin en une phrase","Lister les écrans et fonctions indispensables","Préparer les contenus (textes, images)","Construire une première version simple","Tester sur iPhone et corriger","Publier et vérifier"];
+  if(/(voyage|vacances|déplacement)/.test(low))return["Choisir les dates et la destination","Réserver le transport","Réserver l'hébergement","Préparer les documents","Faire la liste des bagages","Planifier les activités jour par jour"];
+  if(/(client|vente|entreprise|business|prospect)/.test(low))return["Définir l'offre en une phrase","Identifier 10 prospects précis","Préparer le message de présentation","Envoyer et suivre les réponses","Préparer le devis","Livrer et demander un avis"];
+  return["Préciser l'objectif en une phrase","Lister ce qu'il faut pour réussir","Faire la première petite action aujourd'hui","Avancer étape par étape chaque jour","Vérifier le résultat","Clôturer et noter ce qui a marché"];
+}
+function renderMissions(){
+  const box=$("missionList");if(!box)return;
+  box.innerHTML="";
+  if(!state.missions.length){box.innerHTML='<p class="empty">Aucune mission. Crée-en une ci-dessus : je la décompose en étapes.</p>';return;}
+  state.missions.forEach(m=>{
+    const card=document.createElement("div");card.className="card";card.style.marginTop="10px";
+    const done=m.steps.filter(s=>s.done).length;
+    const h=document.createElement("h3");h.textContent="🚀 "+m.title+" ("+done+"/"+m.steps.length+")";card.appendChild(h);
+    const bar=document.createElement("div");bar.style.cssText="height:8px;background:var(--muted,#444);border-radius:4px;overflow:hidden;margin:6px 0";
+    const fill=document.createElement("div");fill.style.cssText="height:100%;background:#22c55e;width:"+Math.round(done/m.steps.length*100)+"%";
+    bar.appendChild(fill);card.appendChild(bar);
+    m.steps.forEach((s,i)=>{
+      const row=document.createElement("label");row.className="row";row.style.cursor="pointer";
+      const cb=document.createElement("input");cb.type="checkbox";cb.checked=s.done;
+      cb.onchange=()=>{s.done=cb.checked;save();renderMissions();if(s.done)logHistory("mission","Étape terminée : "+s.text);};
+      const span=document.createElement("span");span.textContent=s.text;if(s.done)span.style.textDecoration="line-through";
+      row.appendChild(cb);row.appendChild(span);card.appendChild(row);
+    });
+    const rep=document.createElement("button");rep.className="ghost small";rep.textContent="📋 Rapport";
+    rep.onclick=()=>{const txt="Mission : "+m.title+"\nAvancement : "+done+"/"+m.steps.length+" étapes\n"+m.steps.map(s=>(s.done?"✅ ":"⬜ ")+s.text).join("\n");chatAdd("bot",txt);};
+    const del=document.createElement("button");del.className="ghost small";del.textContent="🗑️ Supprimer";
+    del.onclick=()=>{state.missions=state.missions.filter(x=>x.id!==m.id);save();renderMissions();};
+    card.appendChild(rep);card.appendChild(del);
+    box.appendChild(card);
+  });
+}
+function detectLang(v){
+  if(/[\u0600-\u06FF]/.test(v))return "ar";
+  if(/\b(hello|please|thank|what|how|can you|i want|help me|good morning)\b/i.test(v))return "en";
+  return "fr";
 }
 /* ===== IA locale WebLLM : activation, contexte consenti, actions confirmées ===== */
 let aiHistory=[];
@@ -597,7 +681,10 @@ function postProcessReply(reply){
   return clean;
 }
 async function chatSendAI(v){
-  const sys="Tu es l'assistant de TON-DOT. Tutoie toujours l'utilisateur (tu, ton, ta, tes), jamais vous. Réponds en français simple, 3 phrases maximum, avec des conseils concrets. Base-toi uniquement sur les tâches fournies. Si tu ne sais pas, dis-le en une phrase. Termine par une phrase complète."+aiContext();
+  const lang=detectLang(v);
+  const langInstr=lang==="ar"?" Réponds en arabe simple.":lang==="en"?" Réponds en anglais simple.":"";
+  const memCtx=state.memory.length?" Souvenirs de l'utilisateur : "+state.memory.join(" ; ")+".":"";
+  const sys="Tu es l'assistant de TON-DOT. Tutoie toujours l'utilisateur (tu, ton, ta, tes), jamais vous. Réponds en français simple, 3 phrases maximum, avec des conseils concrets. Base-toi uniquement sur les tâches fournies. Si tu ne sais pas, dis-le en une phrase. Termine par une phrase complète."+langInstr+memCtx+aiContext();
   const examples=[{role:"user",content:"Comment je m'organise demain ?"},{role:"assistant",content:"Choisis ta tâche la plus importante et bloque 30 minutes pour elle dès le matin. Ensuite, coche-la quand elle est finie et passe à la suivante."},{role:"user",content:"Je suis débordé, je fais quoi ?"},{role:"assistant",content:"Respire et note tes trois tâches urgentes. Commence par la plus courte pour retrouver ton élan."}];
   aiHistory.push({role:"user",content:v});
   const bubble=chatAdd("bot","…");
@@ -644,6 +731,19 @@ function chatSend(){
   /* Salutations et commandes simples : assistant à règles en priorité.
      Le modèle ne traite que les questions libres. */
   const low=v.toLowerCase();
+  const mem=memoryReply(v);
+  if(mem){chatAdd("bot",mem);return;}
+  const missionMatch=v.match(/(?:nouvelle mission|mission)\s*:\s*(.+)/i);
+  if(missionMatch){
+    const title=missionMatch[1].trim();
+    state.missions.unshift({id:uid(),title:title,created:dayKey,steps:decomposeMission(title).map(t=>({text:t,done:false}))});
+    save();renderMissions();
+    chatAdd("bot","🚀 Mission créée : « "+title+" », décomposée en "+decomposeMission(title).length+" étapes dans l'espace Missions ci-dessus. Coche chaque étape au fur et à mesure.");
+    return;
+  }
+  const lang=detectLang(v);
+  if(lang==="ar"){chatAdd("bot","مرحباً! أنا مساعدك TON-DOT. يمكنني مساعدتك في مهامك وأهدافك. اكتب « aide » بالفرنسية لعرض الأوامر، أو فعّل الذكاء الاصطناعي المحلي للأسئلة الحرة.");return;}
+  if(lang==="en"&&/^(hello|hi|hey|good morning)\b/i.test(low)){chatAdd("bot","Hello! I'm your TON-DOT assistant. I can help with your tasks and goals. Type « aide » to see my commands, or enable the local AI for free questions.");return;}
   const org=/(organiser|organise|planifier|planifie|priorités|priorites)/.test(low);
   if(org){chatAdd("bot",organizeReply());return;}
   const simple=/^(slt|salut|bonjour|bonsoir|hello|coucou|yo|hey)\b/.test(low)||/(résumé|resume|bilan|demain|programme|priorités|priorites|en retard|retards|aide|ajoute|ajouter|termine|terminer|combien|recherche|décompose|decompose)/.test(low);
@@ -801,7 +901,7 @@ async function sha256Hex(text){
   return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
 }
 function buildBackup(){
-  return{app:"TON-DOT",version:4,exportedAt:new Date().toISOString(),day:state.day,action:state.action,actionDone:!!state.actionDone,tasks:state.tasks,note:state.note,notes:state.notes,projects:state.projects,history:state.history,bilans:state.bilans,profile:state.profile};
+  return{app:"TON-DOT",version:4,exportedAt:new Date().toISOString(),day:state.day,action:state.action,actionDone:!!state.actionDone,tasks:state.tasks,note:state.note,notes:state.notes,projects:state.projects,history:state.history,bilans:state.bilans,profile:state.profile,memory:state.memory,missions:state.missions,chatHistory:state.chatHistory};
 }
 function downloadJSON(obj,name){
   const blob=new Blob([JSON.stringify(obj,null,2)],{type:"application/json"});
@@ -874,6 +974,9 @@ $("importFile").addEventListener("change",e=>{
 function renderAll(){renderDashboard();renderTasks();renderProjects();renderNotes();renderStats();renderCalendar();renderHistory();checkReminders();}
 applyTheme();
 renderAction();renderProfile();renderAll();
+restoreChat();renderMemory();renderMissions();
+$("missionAdd").onclick=()=>{const t=$("missionInput").value.trim();if(!t)return;$("missionInput").value="";state.missions.unshift({id:uid(),title:t,created:dayKey,steps:decomposeMission(t).map(x=>({text:x,done:false}))});save();renderMissions();chatAdd("bot","🚀 Mission créée : « "+t+" », décomposée en étapes. Bon courage !");};
+$("chatClear").onclick=()=>{state.chatHistory=[];save();$("chatLog").innerHTML="";chatAdd("bot","Discussion effacée. Tes tâches, missions et souvenirs sont conservés.",false);};
 /* Rechargement automatique du modèle mémorisé si déjà téléchargé. */
 (async()=>{try{
   await TonDotAI.pickDefaultModel();
