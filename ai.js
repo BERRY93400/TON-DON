@@ -252,6 +252,29 @@ window.TonDotAI = (function () {
     return true;
   }
 
+  /* Test fetch simple avant chaque shard (aucun en-tête personnalisé) :
+     journalise URL finale, status, type, content-length, accept-ranges,
+     et l'erreur complète. 3 essais avec délai croissant si échec. */
+  async function shardPreflightLog() {
+    const model = activeModel();
+    for (const [name] of model.files) {
+      if (!name.startsWith("params_shard")) continue;
+      let done = false;
+      for (let attempt = 1; attempt <= 3 && !done; attempt++) {
+        try {
+          const r = await fetch(fileUrl(name), { method: "GET" });
+          logStep("🔎 " + name + " : status " + r.status + " · type " + r.type + " · longueur " + (r.headers.get("content-length") || "?") + " · accept-ranges " + (r.headers.get("accept-ranges") || "absent") + " · URL finale " + r.url.slice(0, 90));
+          try { if (r.body) await r.body.cancel(); } catch (e) {}
+          done = r.ok;
+          if (!done) throw new Error("HTTP " + r.status);
+        } catch (e) {
+          logStep("✗ Test " + name + " essai " + attempt + " : " + (e && e.name ? e.name + " — " : "") + (e && e.message ? e.message : e));
+          if (attempt < 3) await sleep(1000 * attempt);
+        }
+      }
+    }
+  }
+
   async function load(progressCb) {
     if (status === "ready" && engine) return true;
     const loadStart = Date.now();
@@ -260,19 +283,19 @@ window.TonDotAI = (function () {
     activeModelId = modelKey === "quality" ? MODELS.quality.id : ((gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID);
     try {
       lastStage = "vérification réseau";
-      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v27)");
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v29)");
       const pf = await preflight();
       if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
       lastStage = "chargement du moteur WebLLM";
       setStatus("loading", "Chargement du moteur WebLLM…");
       const webllm = await import(WEBLLM_URL);
-      lastStage = "téléchargement du modèle par morceaux";
-      /* Safari échoue sur les gros téléchargements directs (32 à 65 Mo) :
-         on pré-télécharge chaque fichier par morceaux de 8 Mo dans OPFS,
-         puis le service worker sert ces fichiers localement au moteur. */
       try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
-      await downloadModelFiles(progressCb);
-      lastStage = "compilation du modèle";
+      /* Chemin principal (méthode v23, inchangée) : le moteur WebLLM dans le
+         Web Worker télécharge et stocke lui-même les shards en flux (OPFS).
+         Le pré-téléchargement par morceaux Range n'intervient qu'en repli,
+         après un échec du chemin principal. */
+      await shardPreflightLog();
+      lastStage = "téléchargement et compilation du modèle (chemin principal)";
       const backends = ["opfs", "indexeddb", "cache"];
       let lastErr = null;
       engine = null;
@@ -311,7 +334,20 @@ window.TonDotAI = (function () {
         }
         if (engine) { usedBackend = backend; break; }
       }
-      if (!engine) throw lastErr || new Error("Chargement impossible");
+      if (!engine) {
+        /* Repli uniquement après échec du chemin principal : pré-téléchargement
+           par morceaux Range de 8 Mo vers OPFS, service local par le SW. */
+        logStep("↪ Chemin principal en échec : repli téléchargement par morceaux");
+        lastStage = "téléchargement du modèle par morceaux (repli)";
+        await downloadModelFiles(progressCb);
+        lastStage = "compilation du modèle (repli)";
+        const worker2 = new Worker("ai-worker.js", { type: "module" });
+        const appConfig2 = Object.assign({}, webllm.prebuiltAppConfig, { cacheBackend: "opfs" });
+        engine = await webllm.CreateWebWorkerMLCEngine(worker2, activeModelId, {
+          appConfig: appConfig2, initProgressCallback: progress("opfs-worker-repli", 1)
+        }, { context_window_size: 1024 });
+        usedBackend = "opfs-worker-repli";
+      }
       loadStats.ms = Date.now() - loadStart;
       setStorageLine(usedBackend); setWebgpuLine(true);
       setStatus("ready", "IA locale prête — modèle sur l'appareil, aucune donnée transmise.");

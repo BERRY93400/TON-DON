@@ -157,7 +157,7 @@
 <section class="view" id="view-assistant" style="display:none">
   <section class="card">
     <h2>🧠 IA locale (modèle sur l'appareil)</h2>
-    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v28 · build 2026-12-11 22:52</p>
+    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v29 · build 2026-12-11 22:55</p>
     <p class="empty" id="aiStorage" style="margin-top:2px">Stockage : —</p>
     <p class="empty" id="aiWebgpu" style="margin-top:2px">WebGPU : vérification…</p>
     <div id="aiJournal" class="empty" style="margin-top:6px;white-space:pre-line;font-size:12px"></div>
@@ -170,9 +170,11 @@
     </div>
     <label class="lbl" style="flex-direction:row;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="aiDataConsent" style="width:auto"> Autoriser l'IA à lire mes tâches et objectifs locaux pour répondre</label>
     <button class="ghost" id="aiDelete" style="margin-top:10px;width:100%">🗑️ Supprimer le modèle téléchargé</button>
-    <label class="check" style="margin-top:8px"><input type="checkbox" id="aiQuality"> Mode qualité (modèle 1,5 Md, ~880 Mo)</label>
-    <button class="ghost" id="aiCopyJournal" style="margin-top:8px;width:100%">📋 Copier le journal</button>
-    <button class="ghost" id="aiAutoTest" style="margin-top:8px;width:100%">✅ Auto-test</button>
+    <label style="display:flex;align-items:center;gap:10px;margin-top:10px"><input type="checkbox" id="aiQuality" style="flex:none;width:20px;height:20px"><span>Mode qualité (modèle 1,5 Md, ~880 Mo)</span></label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+      <button class="ghost" id="aiCopyJournal">📋 Copier le journal</button>
+      <button class="ghost" id="aiAutoTest">✅ Auto-test</button>
+    </div>
     <div id="aiAutoTestOut" class="empty" style="margin-top:8px;display:none;white-space:pre-line"></div>
     <button class="ghost" id="aiCopyReport" style="margin-top:8px;width:100%;display:none">📋 Copier le rapport</button>
     <button class="ghost" id="aiDiagBtn" style="margin-top:8px;width:100%">🔍 Diagnostic WebGPU</button>
