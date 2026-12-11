@@ -1,4 +1,4 @@
-const CACHE = "tondot-v37";
+const CACHE = "tondot-v38";
 const ASSETS = ["./", "index.html", "style.css", "app.js", "ai.js", "ai-worker.js", "manifest.webmanifest", "icon-photo-192.png", "icon-photo-512.png", "assets/accueil.jpg"];
 
 self.addEventListener("install", (event) => {

@@ -219,7 +219,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
 <section class="view" id="view-assistant" style="display:none">
   <section class="card">
     <h2>🧠 IA locale (modèle sur l'appareil)</h2>
-    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v37 · build 2026-12-11 23:46</p>
+    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v38 · build 2026-12-11 23:48</p>
     <p class="empty" id="aiStorage" style="margin-top:2px">Stockage : —</p>
     <p class="empty" id="aiWebgpu" style="margin-top:2px">WebGPU : vérification…</p>
     <div id="aiJournal" class="empty" style="margin-top:6px;white-space:pre-line;font-size:12px;min-height:18px"></div>
@@ -243,7 +243,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
     <div id="aiDiag" class="empty" style="margin-top:10px;display:none"></div>
     <div id="aiSafariHelp" style="display:none;margin-top:10px">
       <p class="empty">WebGPU n'est pas disponible dans ce contexte. Deux causes possibles : navigateur intégré à une application (WebGPU bloqué), ou iOS antérieur à la version 26 (WebGPU absent de Safari). Pour utiliser l'IA locale :</p>
-      <p class="empty" style="margin-top:6px">1. Vérifie iOS : Réglages → Général → Mise à jour logicielle (iOS 26 requis pour WebGPU).<br>2. Ouvre <strong>Safari</strong> sur ton iPhone.<br>3. Va sur <strong>berry93400.github.io/TON-DON</strong> (ou touche « Copier le lien » puis colle-le dans Safari).<br>4. Partager → « Sur l'écran d'accueil », puis ouvre TON-DOT depuis son icône.<br>5. Assistant → Activer l'IA locale.<br><br>Si WebGPU reste absent : vérifie que le <strong>mode Isolement</strong> (Lockdown Mode) n'est pas activé pour ce site (il désactive WebGPU).</p>
+      <p class="empty" style="margin-top:6px">1. Vérifie iOS : Réglages → Général → Mise à jour logicielle (iOS 26 requis pour WebGPU).<br>2. Ouvre <strong>Safari</strong> sur ton iPhone.<br>3. Va sur <strong>berry93400.github.io/TON-DON</strong> (ou touche « Copier le lien » puis colle-le dans Safari).<br>4. Partager → « Sur l'écran d'accueil », puis ouvre TON-DOT depuis son icône.<br>5. Assistant → Activer l'IA locale.<span id="aiLockdownHelp"><br><br>Si WebGPU reste absent dans Safari : vérifie que le <strong>mode Isolement</strong> (Lockdown Mode) n'est pas activé pour ce site (il désactive WebGPU).</span></p>
       <button class="ghost" id="aiCopyLink" style="margin-top:8px;width:100%">📋 Copier le lien pour Safari</button>
     </div>
   </section>
@@ -648,7 +648,7 @@ window.TonDotAI = (function () {
     activeModelId = modelKey === "quality" ? MODELS.quality.id : ((gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID);
     try {
       lastStage = "vérification réseau";
-      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v37)");
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v38)");
       const pf = await preflight();
       if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
       lastStage = "chargement du moteur WebLLM";
