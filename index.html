@@ -17,76 +17,247 @@
 <header>
   <h1>TON<span>-DOT</span></h1>
   <p class="date" id="date"></p>
+  <p class="greeting" id="greeting"></p>
 </header>
 
-<section class="card">
-  <h2>🎯 Mon action du jour</h2>
-  <p class="big-action" id="actionText"></p>
-  <div class="row" style="margin-top:12px">
-    <input class="action-input" id="actionInput" placeholder="Écris ton action principale…" maxlength="120">
-    <button id="actionSave">OK</button>
-  </div>
-  <button class="ghost" id="actionDone" style="margin-top:10px;width:100%">✅ Action terminée</button>
+<div id="reminderBanner" class="banner" style="display:none"></div>
+
+<main>
+<!-- ============ ACCUEIL ============ -->
+<section class="view" id="view-accueil">
+  <section class="card">
+    <h2>🎯 Mon action du jour</h2>
+    <p class="big-action" id="actionText"></p>
+    <div class="row" style="margin-top:12px">
+      <input class="action-input" id="actionInput" placeholder="Écris ton action principale…" maxlength="200">
+      <button id="actionSave">OK</button>
+    </div>
+    <button class="ghost" id="actionDone" style="margin-top:10px;width:100%">✅ Action terminée</button>
+  </section>
+  <section class="card">
+    <h2>📈 Progression du jour</h2>
+    <div class="progress"><div id="dayProgressBar"></div></div>
+    <p class="empty" id="dayProgressText" style="margin-top:8px"></p>
+    <div class="stats" style="margin-top:12px">
+      <div><strong id="dashStreak">0</strong><span>série (jours)</span></div>
+      <div><strong id="dashWeek">0</strong><span>cette semaine</span></div>
+      <div><strong id="dashLate">0</strong><span>en retard</span></div>
+      <div><strong id="dashGoals">0</strong><span>objectifs actifs</span></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>⭐ Tâches prioritaires</h2>
+    <ul id="dashTasks"></ul>
+    <p class="empty" id="dashTasksEmpty">Aucune tâche prioritaire. Ajoute-en dans l'onglet Actions.</p>
+  </section>
+  <section class="card">
+    <h2>⏰ Prochaines échéances</h2>
+    <ul id="dashDeadlines"></ul>
+    <p class="empty" id="dashDeadlinesEmpty">Aucune échéance proche.</p>
+  </section>
+  <section class="card">
+    <h2>🚀 Projets en cours</h2>
+    <ul id="dashProjects"></ul>
+    <p class="empty" id="dashProjectsEmpty">Aucun projet. Crée ton premier objectif dans l'onglet Projets.</p>
+  </section>
+  <section class="card">
+    <h2>🌙 Bilan du jour</h2>
+    <textarea class="note-input" id="bilanInput" rows="3" placeholder="Qu'as-tu accompli aujourd'hui ? Qu'est-ce qui compte demain ?"></textarea>
+    <button id="bilanSave" style="margin-top:10px;width:100%">Enregistrer le bilan</button>
+    <p class="empty" id="bilanMsg" style="margin-top:8px"></p>
+  </section>
 </section>
 
-<section class="card">
-  <h2>📋 Mes tâches</h2>
-  <ul id="taskList"></ul>
-  <p class="empty" id="taskEmpty">Aucune tâche pour le moment.</p>
-  <div class="row" style="margin-top:12px">
-    <input class="action-input" id="taskInput" placeholder="Nouvelle tâche…" maxlength="120">
-    <button id="taskAdd">+</button>
-  </div>
-  <div class="progress"><div id="progressBar"></div></div>
-  <p class="empty" id="progressText" style="margin-top:8px"></p>
+<!-- ============ ACTIONS ============ -->
+<section class="view" id="view-actions" style="display:none">
+  <section class="card">
+    <h2>➕ Nouvelle action</h2>
+    <input class="action-input" id="taskInput" placeholder="Titre de l'action…" maxlength="200">
+    <div class="grid2">
+      <label>Échéance<input type="date" id="taskDue"></label>
+      <label>Priorité<select id="taskPriority"><option value="normale">Normale</option><option value="haute">Haute</option><option value="basse">Basse</option></select></label>
+      <label>Durée estimée (min)<input type="number" id="taskDuration" min="0" max="1440" placeholder="30"></label>
+      <label>Effort<select id="taskEffort"><option value="moyen">Moyen</option><option value="faible">Faible</option><option value="élevé">Élevé</option></select></label>
+      <label>Domaine<select id="taskDomain"><option>Personnel</option><option>Travail</option><option>Santé</option><option>Famille</option><option>Finances</option><option>Autre</option></select></label>
+      <label>Projet lié<select id="taskProject"><option value="">Aucun</option></select></label>
+    </div>
+    <textarea class="note-input" id="taskNotes" rows="2" placeholder="Notes (facultatif)…" maxlength="2000"></textarea>
+    <button id="taskAdd" style="margin-top:10px;width:100%">Ajouter l'action</button>
+  </section>
+  <section class="card">
+    <h2>📋 Mes actions</h2>
+    <div class="grid2">
+      <label>Statut<select id="filterStatus"><option value="">Toutes</option><option value="open">À faire</option><option value="done">Terminées</option><option value="late">En retard</option><option value="archived">Archivées</option></select></label>
+      <label>Priorité<select id="filterPriority"><option value="">Toutes</option><option value="haute">Haute</option><option value="normale">Normale</option><option value="basse">Basse</option></select></label>
+      <label>Domaine<select id="filterDomain"><option value="">Tous</option><option>Personnel</option><option>Travail</option><option>Santé</option><option>Famille</option><option>Finances</option><option>Autre</option></select></label>
+      <label>Date<select id="filterDate"><option value="">Toutes</option><option value="today">Aujourd'hui</option><option value="week">7 jours</option><option value="nodue">Sans échéance</option></select></label>
+    </div>
+    <ul id="taskList" style="margin-top:10px"></ul>
+    <p class="empty" id="taskEmpty">Aucune action pour ce filtre.</p>
+    <div class="progress"><div id="progressBar"></div></div>
+    <p class="empty" id="progressText" style="margin-top:8px"></p>
+  </section>
+  <section class="card">
+    <h2>📝 Note rapide</h2>
+    <textarea class="note-input" id="noteInput" rows="3" placeholder="Écris ta note ici… elle est gardée sur ton téléphone."></textarea>
+  </section>
 </section>
 
-<section class="card">
-  <h2>📝 Note rapide</h2>
-  <textarea class="note-input" id="noteInput" rows="4" placeholder="Écris ta note ici… elle est gardée sur ton téléphone."></textarea>
+<!-- ============ PROJETS ============ -->
+<section class="view" id="view-projets" style="display:none">
+  <section class="card">
+    <h2>🚀 Nouvel objectif / projet</h2>
+    <input class="action-input" id="projName" placeholder="Nom de l'objectif…" maxlength="200">
+    <div class="grid2">
+      <label>Type<select id="projType"><option value="personnel">Personnel</option><option value="professionnel">Professionnel</option></select></label>
+      <label>Horizon<select id="projHorizon"><option value="7">7 jours</option><option value="30" selected>30 jours</option><option value="90">90 jours</option><option value="">Projet libre</option></select></label>
+      <label>Date limite<input type="date" id="projDeadline"></label>
+      <label>Domaine<select id="projDomain"><option>Personnel</option><option>Travail</option><option>Santé</option><option>Famille</option><option>Finances</option><option>Autre</option></select></label>
+    </div>
+    <input class="action-input" id="projExpected" placeholder="Résultat attendu…" maxlength="300" style="margin-top:8px">
+    <button id="projAdd" style="margin-top:10px;width:100%">Créer l'objectif</button>
+    <button class="ghost" id="projPlan" style="margin-top:8px;width:100%">🧩 Créer + générer un plan d'actions automatique</button>
+  </section>
+  <section class="card">
+    <h2>🎯 Mes objectifs et projets</h2>
+    <div id="projectList"></div>
+    <p class="empty" id="projectEmpty">Aucun objectif pour le moment.</p>
+  </section>
 </section>
 
-<section class="card">
-  <h2>📊 Statistiques</h2>
-  <div class="stats">
-    <div><strong id="statWeek">0</strong><span>cette semaine</span></div>
-    <div><strong id="statMonth">0</strong><span>ce mois</span></div>
-    <div><strong id="statStreak">0 jour</strong><span>série active</span></div>
-    <div><strong id="statTotal">0</strong><span>total</span></div>
-  </div>
+<!-- ============ NOTES ============ -->
+<section class="view" id="view-notes" style="display:none">
+  <section class="card">
+    <h2>🗒️ Nouvelle note</h2>
+    <input class="action-input" id="noteTitle" placeholder="Titre…" maxlength="200">
+    <div class="grid2">
+      <label>Catégorie<select id="noteCategory"><option>Idées</option><option>Travail</option><option>Personnel</option><option>Santé</option><option>Finances</option><option>Autre</option></select></label>
+      <label>Projet lié<select id="noteProject"><option value="">Aucun</option></select></label>
+    </div>
+    <textarea class="note-input" id="noteBody" rows="4" placeholder="Contenu de la note…" maxlength="20000" style="margin-top:8px"></textarea>
+    <button id="noteAdd" style="margin-top:10px;width:100%">Enregistrer la note</button>
+  </section>
+  <section class="card">
+    <h2>📂 Mes notes et documents</h2>
+    <input class="action-input" id="noteSearch" placeholder="🔎 Rechercher une note…" maxlength="120">
+    <div class="row" style="margin-top:10px">
+      <button class="ghost" id="docImportBtn" style="flex:1">📄 Importer un document texte (.txt, .md)</button>
+    </div>
+    <input type="file" id="docFile" accept=".txt,.md,text/plain,text/markdown" style="display:none">
+    <p class="empty" id="docMsg" style="margin-top:8px">Formats lus localement : texte (.txt) et Markdown (.md). Les documents restent sur ton appareil.</p>
+    <div id="noteList" style="margin-top:10px"></div>
+    <p class="empty" id="noteEmpty">Aucune note pour le moment.</p>
+  </section>
 </section>
 
-<section class="card">
-  <h2>📅 Calendrier</h2>
-  <div class="cal-nav">
-    <button class="ghost" id="calPrev" aria-label="mois précédent">◀</button>
-    <strong id="calTitle"></strong>
-    <button class="ghost" id="calNext" aria-label="mois suivant">▶</button>
-  </div>
-  <div class="cal-grid" id="calGrid"></div>
-  <p class="empty" id="filterInfo" style="margin-top:8px"></p>
+<!-- ============ ASSISTANT ============ -->
+<section class="view" id="view-assistant" style="display:none">
+  <section class="card">
+    <h2>🤖 Assistant local</h2>
+    <p class="empty">Assistant 100 % local, basé sur des règles et tes données. Il ne transmet rien et n'est pas une IA générative. Exemples : « ajoute tâche appeler le garage », « résumé », « programme de demain », « priorités », « tâches en retard », « décompose objectif lancer mon activité ».</p>
+    <div id="chatLog" class="chat"></div>
+    <div class="row" style="margin-top:10px">
+      <input class="action-input" id="chatInput" placeholder="Écris ta demande en français…" maxlength="500">
+      <button id="chatSend">➤</button>
+    </div>
+    <div class="chips">
+      <button class="ghost chip" data-cmd="résumé">Résumé</button>
+      <button class="ghost chip" data-cmd="programme de demain">Demain</button>
+      <button class="ghost chip" data-cmd="priorités">Priorités</button>
+      <button class="ghost chip" data-cmd="tâches en retard">En retard</button>
+      <button class="ghost chip" data-cmd="aide">Aide</button>
+    </div>
+  </section>
 </section>
 
-<section class="card">
-  <h2>🕘 Historique</h2>
-  <input class="action-input" id="searchInput" placeholder="🔎 Rechercher une ancienne tâche…" maxlength="120">
-  <ul id="historyList" style="margin-top:8px"></ul>
-  <p class="empty" id="historyEmpty"></p>
-  <button class="ghost" id="archiveToggle" style="margin-top:12px;width:100%">🗄️ Voir les archives</button>
+<!-- ============ HISTORIQUE ============ -->
+<section class="view" id="view-historique" style="display:none">
+  <section class="card">
+    <h2>📊 Statistiques</h2>
+    <div class="stats">
+      <div><strong id="statWeek">0</strong><span>cette semaine</span></div>
+      <div><strong id="statMonth">0</strong><span>ce mois</span></div>
+      <div><strong id="statStreak">0 jour</strong><span>série active</span></div>
+      <div><strong id="statTotal">0</strong><span>total</span></div>
+    </div>
+    <div class="stats" style="margin-top:8px">
+      <div><strong id="statPending">0</strong><span>en attente</span></div>
+      <div><strong id="statPostponed">0</strong><span>reportées</span></div>
+      <div><strong id="statGoalsDone">0</strong><span>objectifs atteints</span></div>
+      <div><strong id="statTime">0 min</strong><span>temps estimé</span></div>
+    </div>
+    <p class="empty" id="statDomains" style="margin-top:10px"></p>
+  </section>
+  <section class="card">
+    <h2>📅 Calendrier</h2>
+    <div class="cal-nav">
+      <button class="ghost" id="calPrev" aria-label="mois précédent">◀</button>
+      <strong id="calTitle"></strong>
+      <button class="ghost" id="calNext" aria-label="mois suivant">▶</button>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <p class="empty" id="filterInfo" style="margin-top:8px"></p>
+  </section>
+  <section class="card">
+    <h2>🕘 Historique</h2>
+    <input class="action-input" id="searchInput" placeholder="🔎 Rechercher une ancienne tâche…" maxlength="120">
+    <ul id="historyList" style="margin-top:8px"></ul>
+    <p class="empty" id="historyEmpty"></p>
+    <button class="ghost" id="archiveToggle" style="margin-top:12px;width:100%">🗄️ Voir les archives</button>
+  </section>
 </section>
 
-<section class="card">
-  <h2>💾 Sauvegarde</h2>
-  <div class="row">
-    <button id="exportBtn" style="flex:1">⬇️ Exporter</button>
-    <button id="importBtn" class="ghost" style="flex:1">⬆️ Importer</button>
-  </div>
-  <input type="file" id="importFile" accept=".json,application/json" style="display:none">
-  <p class="empty" id="backupMsg" style="margin-top:10px"></p>
+<!-- ============ RÉGLAGES ============ -->
+<section class="view" id="view-reglages" style="display:none">
+  <section class="card" id="onboardingCard">
+    <h2>👋 Bienvenue — ton profil</h2>
+    <div class="grid2">
+      <label>Ton prénom<input class="action-input" id="profName" maxlength="60" placeholder="Prénom"></label>
+      <label>Temps disponible / jour (min)<input type="number" id="profMinutes" min="5" max="1440" placeholder="60"></label>
+      <label>Rappel du matin<input type="time" id="profMorning" value="08:00"></label>
+      <label>Rappel du soir<input type="time" id="profEvening" value="20:00"></label>
+      <label>Thème<select id="profTheme"><option value="dark">Sombre</option><option value="light">Clair</option></select></label>
+    </div>
+    <label class="lbl">Domaines de vie prioritaires (séparés par des virgules)<input class="action-input" id="profDomains" maxlength="300" placeholder="Travail, Santé, Famille"></label>
+    <label class="lbl">Objectif personnel principal<input class="action-input" id="profPersonal" maxlength="300"></label>
+    <label class="lbl">Objectif professionnel principal<input class="action-input" id="profPro" maxlength="300"></label>
+    <button id="profSave" style="margin-top:10px;width:100%">Enregistrer mon profil</button>
+    <p class="empty" id="profMsg" style="margin-top:8px"></p>
+  </section>
+  <section class="card">
+    <h2>🔔 Rappels</h2>
+    <p class="empty">Les rappels s'affichent dans l'application quand elle est ouverte. Sur iPhone, les notifications système d'une application web installée existent (iOS 16.4+) mais ne sont pas garanties en arrière-plan : TON-DOT ne promet donc pas de notification fiable téléphone fermé.</p>
+    <button class="ghost" id="notifBtn" style="margin-top:10px;width:100%">Activer les notifications système (facultatif)</button>
+    <p class="empty" id="notifMsg" style="margin-top:8px"></p>
+  </section>
+  <section class="card">
+    <h2>💾 Sauvegarde</h2>
+    <div class="row">
+      <button id="exportBtn" style="flex:1">⬇️ Exporter</button>
+      <button id="importBtn" class="ghost" style="flex:1">⬆️ Importer</button>
+    </div>
+    <button class="ghost" id="exportEncBtn" style="margin-top:8px;width:100%">🔐 Exporter une sauvegarde chiffrée (mot de passe)</button>
+    <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+    <p class="empty" id="backupMsg" style="margin-top:10px"></p>
+  </section>
+  <section class="card">
+    <h2>🔒 Confidentialité</h2>
+    <p class="empty">Toutes tes données restent dans le stockage local de ton navigateur, sur cet appareil. Aucun compte, aucun serveur, aucun tracker, aucun envoi. L'export chiffré utilise AES-GCM ; ton mot de passe n'est jamais stocké — si tu le perds, la sauvegarde chiffrée est irrécupérable.</p>
+  </section>
 </section>
+</main>
 
-<footer>TON-DOT V3 — tes données restent sur ton appareil, aucun compte, aucun coût.</footer>
+<nav class="tabbar">
+  <button data-view="accueil" class="tab active">🏠<span>Accueil</span></button>
+  <button data-view="actions" class="tab">✅<span>Actions</span></button>
+  <button data-view="projets" class="tab">🚀<span>Projets</span></button>
+  <button data-view="notes" class="tab">🗒️<span>Notes</span></button>
+  <button data-view="assistant" class="tab">🤖<span>Assistant</span></button>
+  <button data-view="historique" class="tab">📊<span>Suivi</span></button>
+  <button data-view="reglages" class="tab">⚙️<span>Réglages</span></button>
+</nav>
 
+<footer>TON-DOT Finale — tes données restent sur ton appareil, aucun compte, aucun coût.</footer>
 <script src="app.js" defer></script>
 </body>
 </html>

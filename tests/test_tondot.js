@@ -1,0 +1,66 @@
+/* Tests automatisés TON-DOT — exécution : node tests/test_tondot.js */
+const fs=require('fs'), path=require('path');
+const js=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');
+let pass=0,fail=0;
+function t(name,cond){if(cond){pass++;console.log('OK  ',name);}else{fail++;console.log('FAIL',name);}}
+function grab(name){const m=js.match(new RegExp('function '+name+'[\\s\\S]*?\\n\\}'));return eval('('+m[0].replace('function '+name,'function')+')');}
+const uid=()=> 'id'+Math.random();
+const dayKey='2026-12-11';
+const defaultProfile=()=>({name:'',domains:'',personal:'',pro:'',minutes:60,morning:'08:00',evening:'20:00',theme:'dark',onboarded:false});
+const migrate=eval('('+js.match(/function migrate[\s\S]*?\n\}/)[0].replace('function migrate','function')+')');
+const computeStats=grab('computeStats'), taskStats=grab('taskStats'), projectProgress=grab('projectProgress'), planForGoal=grab('planForGoal'), validBackup=grab('validBackup'), validHistory=grab('validHistory');
+// Migration V3 -> Finale sans perte
+const v3={day:'2026-12-10',action:'Ancienne action',actionDone:true,tasks:[{text:'Tâche V3',done:true}],note:'note v3',history:[{id:'h1',date:'2026-12-10',type:'tâche',text:'Tâche V3',archived:false}]};
+const mig=migrate(v3);
+t('migration: tâche conservée', mig.tasks.length===1&&mig.tasks[0].text==='Tâche V3');
+t('migration: historique conservé', mig.history.length===1);
+t('migration: note conservée', mig.note==='note v3');
+t('migration: champs V4 ajoutés', mig.tasks[0].priority==='normale'&&mig.tasks[0].postponed===0&&mig.version===4);
+t('migration: nouveau jour réinitialise action', mig.day===dayKey&&mig.action==='');
+// Statistiques multi-dates
+const hist=[{date:'2026-12-11'},{date:'2026-12-11'},{date:'2026-12-10'},{date:'2026-12-09'},{date:'2026-12-07'},{date:'2026-11-30'}];
+const s=computeStats(hist,dayKey);
+t('stats semaine = 5', s.week===5); t('stats mois = 5', s.month===5); t('série = 3', s.streak===3); t('total = 6', s.total===6);
+const ts=taskStats([{done:false,due:'2026-12-09',postponed:2,duration:0},{done:true,due:'',postponed:0,duration:45}],dayKey);
+t('tâches en retard = 1', ts.late===1); t('reportées = 2', ts.postponed===2); t('temps estimé = 45', ts.minutesDone===45);
+// Projets
+const p={id:'p1',steps:[{text:'a',done:true},{text:'b',done:false}]};
+t('progression projet 50% (1 étape + 1 tâche liée faite sur 4)', projectProgress(p,[{projectId:'p1',done:true},{projectId:'p1',done:false}])===50);
+t('plan 7 jours = 5 étapes', planForGoal('X',7).length===5);
+t('plan 90 jours = 11 étapes', planForGoal('X',90).length===11);
+// Sauvegardes
+t('V2 acceptée', validBackup({app:'TON-DOT',version:2,action:'a',note:'n',tasks:[{text:'t',done:true}]})===true);
+t('V3 acceptée', validBackup({app:'TON-DOT',version:3,action:'a',note:'n',tasks:[],history:[{id:'x',date:'2026-12-11',type:'action',text:'t',archived:false}]})===true);
+t('V4 acceptée', validBackup({app:'TON-DOT',version:4,action:'a',note:'n',tasks:[],notes:[],projects:[],history:[]})===true);
+t('JSON autre app refusé', validBackup({app:'X',action:'a',note:'n',tasks:[]})===false);
+t('historique date invalide refusé', validBackup({app:'TON-DOT',action:'a',note:'n',tasks:[],history:[{id:'x',date:'11/12/2026',type:'action',text:'t',archived:false}]})===false);
+t('501 tâches refusées', validBackup({app:'TON-DOT',action:'a',note:'n',tasks:Array(501).fill({text:'t',done:false})})===false);
+t('null refusé', validBackup(null)===false);
+// Chiffrement AES-GCM (WebCrypto Node, même algorithme que le navigateur)
+(async()=>{
+  const subtle=crypto.subtle;
+  const salt=crypto.getRandomValues(new Uint8Array(16)), iv=crypto.getRandomValues(new Uint8Array(12));
+  const km=await subtle.importKey('raw',new TextEncoder().encode('motdepasse-test'),'PBKDF2',false,['deriveKey']);
+  const key=await subtle.deriveKey({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  const plain=JSON.stringify({app:'TON-DOT',secret:'données privées'});
+  const cipher=await subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(plain));
+  const back=new TextDecoder().decode(await subtle.decrypt({name:'AES-GCM',iv},key,cipher));
+  t('chiffrement aller-retour', back===plain);
+  let wrong=false;
+  try{const km2=await subtle.importKey('raw',new TextEncoder().encode('mauvais'),'PBKDF2',false,['deriveKey']);const k2=await subtle.deriveKey({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},km2,{name:'AES-GCM',length:256},false,['decrypt']);await subtle.decrypt({name:'AES-GCM',iv},k2,cipher);}catch(e){wrong=true;}
+  t('mauvais mot de passe rejeté', wrong);
+  // Sécurité statique
+  t('CSP stricte présente', html.includes("script-src 'self'"));
+  t('aucun appel réseau applicatif', !/XMLHttpRequest|WebSocket|sendBeacon/.test(js));
+  t('aucune URL externe', !/https?:\/\//.test(js+html.replace(/https:\/\/berry93400[^"']*/g,'')));
+  t('aucun eval', !/eval\(|new Function/.test(js));
+  t('affichage en textContent', js.includes('textContent'));
+  t('SW même origine uniquement', sw.includes('self.location.origin'));
+  t('cache v5', sw.includes('tondot-v5'));
+  t('toutes les vues présentes', ['accueil','actions','projets','notes','assistant','historique','reglages'].every(v=>html.includes('view-'+v)));
+  t('assistant local sans IA externe', js.includes('assistantReply')&&!/api\.|openai|anthropic/i.test(js));
+  console.log('\nRésultat : '+pass+' réussis, '+fail+' échoués');
+  process.exit(fail?1:0);
+})();

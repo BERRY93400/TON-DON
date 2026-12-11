@@ -1,30 +1,37 @@
-# TON-DOT
+# TON-DOT — Assistant personnel
 
-Assistant personnel intelligent, simple et gratuit — une application web (PWA) qui fonctionne sur iPhone et ordinateur, sans compte et sans coût.
+Application web (PWA) gratuite, privée et 100 % locale : action du jour, actions complètes, projets et objectifs, notes, assistant local, historique, calendrier, statistiques et sauvegardes (dont chiffrées). Aucun compte, aucun serveur, aucun coût.
 
-## Ce que fait TON-DOT V1
+**Application en ligne : https://berry93400.github.io/TON-DON/**
 
-- **Action du jour** : choisis ton action principale et marque-la terminée.
-- **Tâches** : ajoute, coche et supprime tes tâches, avec une barre de progression.
-- **Note rapide** : une note toujours sous la main.
-- **Hors ligne** : l'application fonctionne sans connexion après la première visite.
-- **Privé** : toutes les données restent dans le navigateur de ton appareil (localStorage). Rien n'est envoyé sur un serveur.
+## Installation sur iPhone
 
-## Utiliser TON-DOT
+1. Ouvre le lien dans Safari.
+2. Touche **Partager** → **« Sur l'écran d'accueil »**.
+3. TON-DOT s'installe comme une application et fonctionne hors ligne.
 
-Ouvre la page GitHub Pages du dépôt :
+## Fonctions
 
-https://berry93400.github.io/TON-DON/
+- **Accueil** : action du jour, progression, priorités, échéances, projets, bilan du soir.
+- **Actions** : échéance, priorité, durée, effort, domaine, projet lié, report, archivage, filtres.
+- **Projets** : objectifs 7/30/90 jours, étapes, plan d'actions automatique local, progression.
+- **Notes** : catégories, recherche, lien projet, import de documents texte (.txt, .md) lus localement.
+- **Assistant** : moteur local à règles en français (ajouter, terminer, résumé, demain, priorités, retards, décomposer, recherche). Ce n'est pas une IA générative et rien n'est transmis.
+- **Suivi** : statistiques, calendrier, historique, séries de jours actifs.
+- **Réglages** : profil, thèmes clair/sombre, rappels, sauvegarde JSON (compatibles V2/V3) et sauvegarde chiffrée AES-GCM facultative.
 
-Sur iPhone : ouvre le lien dans Safari, touche **Partager**, puis **« Sur l'écran d'accueil »**. TON-DOT s'installe comme une application.
+## Confidentialité
 
-## Fichiers
+Toutes les données restent dans le stockage local du navigateur, sur l'appareil. Voir `SECURITE.md`.
 
-- `index.html` — l'application (interface + logique, un seul fichier).
-- `manifest.webmanifest` — description de l'application installable.
-- `sw.js` — service worker : cache hors ligne.
-- `icon-192.png`, `icon-512.png` — icônes.
+## Documentation
 
-## Coût
+- `GUIDE_UTILISATEUR.md` — mode d'emploi.
+- `ARCHITECTURE.md` — structure technique.
+- `SECURITE.md` — modèle de sécurité et limites.
+- `GUIDE_SAUVEGARDE.md` — export, import, chiffrement.
+- `CHANGELOG.md` — historique des versions.
 
-0 € : hébergement GitHub Pages gratuit, aucun abonnement, aucune carte bancaire.
+## Tests
+
+`node tests/test_tondot.js` — 33 tests automatisés (migration, statistiques, sauvegardes, chiffrement, sécurité statique).
