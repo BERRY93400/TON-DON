@@ -219,7 +219,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
 <section class="view" id="view-assistant" style="display:none">
   <section class="card">
     <h2>🧠 IA locale (modèle sur l'appareil)</h2>
-    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v31 · build 2026-12-11 23:05</p>
+    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v32 · build 2026-12-11 23:09</p>
     <p class="empty" id="aiStorage" style="margin-top:2px">Stockage : —</p>
     <p class="empty" id="aiWebgpu" style="margin-top:2px">WebGPU : vérification…</p>
     <div id="aiJournal" class="empty" style="margin-top:6px;white-space:pre-line;font-size:12px;min-height:18px"></div>
@@ -651,7 +651,7 @@ window.TonDotAI = (function () {
     activeModelId = modelKey === "quality" ? MODELS.quality.id : ((gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID);
     try {
       lastStage = "vérification réseau";
-      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v31)");
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v32)");
       const pf = await preflight();
       if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
       lastStage = "chargement du moteur WebLLM";
@@ -795,6 +795,7 @@ window.TonDotAI = (function () {
     getStatus: function () { return status; },
     getBackend: function () { return usedBackend; },
     getLoadStats: function () { return loadStats; },
+    shardPreflightLog: shardPreflightLog,
     getGenStats: function () { return lastGenStats; },
     getModelCacheInfo: async function () {
       const model = activeModel();
@@ -1324,7 +1325,7 @@ $("aiToggle").onclick=async()=>{
   if(s==="ready"||s==="loading"){await TonDotAI.unload();return;}
   const cached=await TonDotAI.modelCached();
   const gpu=await TonDotAI.checkWebGPU();
-  if(!gpu.ok){$("aiStatus").textContent="🔴 IA indisponible : "+gpu.reason+" L'assistant à règles reste actif.";runDiagnostic();return;}
+  if(!gpu.ok){$("aiStatus").textContent="🔴 IA indisponible : "+gpu.reason+" L'assistant à règles reste actif.";await TonDotAI.shardPreflightLog();runDiagnostic();return;}
   const mem=navigator.deviceMemory?(" Mémoire détectée : environ "+navigator.deviceMemory+" Go."):"";
   const ok=confirm(cached?"Le modèle est déjà sur l'appareil : le charger maintenant ? (aucun téléchargement)":"Télécharger le modèle "+(TonDotAI.isQuality()?"Qwen2.5-1.5B (environ 880 Mo)":"Qwen2.5-0.5B (environ 276 Mo)")+" depuis Hugging Face ?\n\nSeuls les fichiers du modèle sont téléchargés : aucune donnée personnelle n'est envoyée."+mem+"\n\nConseil : utilise le Wi-Fi.");
   if(!ok)return;

@@ -499,7 +499,7 @@ $("aiToggle").onclick=async()=>{
   if(s==="ready"||s==="loading"){await TonDotAI.unload();return;}
   const cached=await TonDotAI.modelCached();
   const gpu=await TonDotAI.checkWebGPU();
-  if(!gpu.ok){$("aiStatus").textContent="🔴 IA indisponible : "+gpu.reason+" L'assistant à règles reste actif.";runDiagnostic();return;}
+  if(!gpu.ok){$("aiStatus").textContent="🔴 IA indisponible : "+gpu.reason+" L'assistant à règles reste actif.";await TonDotAI.shardPreflightLog();runDiagnostic();return;}
   const mem=navigator.deviceMemory?(" Mémoire détectée : environ "+navigator.deviceMemory+" Go."):"";
   const ok=confirm(cached?"Le modèle est déjà sur l'appareil : le charger maintenant ? (aucun téléchargement)":"Télécharger le modèle "+(TonDotAI.isQuality()?"Qwen2.5-1.5B (environ 880 Mo)":"Qwen2.5-0.5B (environ 276 Mo)")+" depuis Hugging Face ?\n\nSeuls les fichiers du modèle sont téléchargés : aucune donnée personnelle n'est envoyée."+mem+"\n\nConseil : utilise le Wi-Fi.");
   if(!ok)return;

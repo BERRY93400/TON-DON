@@ -294,7 +294,7 @@ window.TonDotAI = (function () {
     activeModelId = modelKey === "quality" ? MODELS.quality.id : ((gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID);
     try {
       lastStage = "vérification réseau";
-      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v31)");
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v32)");
       const pf = await preflight();
       if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
       lastStage = "chargement du moteur WebLLM";
@@ -438,6 +438,7 @@ window.TonDotAI = (function () {
     getStatus: function () { return status; },
     getBackend: function () { return usedBackend; },
     getLoadStats: function () { return loadStats; },
+    shardPreflightLog: shardPreflightLog,
     getGenStats: function () { return lastGenStats; },
     getModelCacheInfo: async function () {
       const model = activeModel();
