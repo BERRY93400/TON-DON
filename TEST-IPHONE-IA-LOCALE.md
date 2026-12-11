@@ -50,3 +50,6 @@ Budget : 0 €. Aucune conversation n'est transmise pendant ce test : seuls les 
 - Chargement du modèle : réussi avec le correctif v22/v23 (téléchargement par morceaux Range de 8 Mo vers OPFS, service local par le service worker, moteur en Web Worker). Statut affiché : « 🟢 IA locale prête ».
 - Génération réelle vérifiée : à « Slt », le modèle Qwen2.5-0.5B a répondu en français (« En tant que conseiller, je peux vous aider à planifier votre travail et vos tâches… »), réponse générée sur l'appareil, pas une réponse type.
 - Reste à vérifier : réutilisation du modèle après fermeture/réouverture (aucun retéléchargement attendu), fonctionnement hors ligne après chargement.
+
+## Checklist complète validée — 2026-12-11 22:47 (v26)
+Broklin confirme les 8 tests sur iPhone : chargement à froid, rechargement depuis le stockage, salutation (règles), commande (règles), question libre (modèle), suppression du modèle, retour d'arrière-plan, mode qualité. Mission IA locale terminée.
