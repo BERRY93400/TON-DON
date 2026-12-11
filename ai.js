@@ -147,19 +147,37 @@ window.TonDotAI = (function () {
       setStatus("loading", "Chargement du moteur WebLLM…");
       const webllm = await import(WEBLLM_URL);
       lastStage = "téléchargement et compilation du modèle";
-      /* cacheBackend "indexeddb" : sur iOS/Safari, le Cache API a un quota
-         trop faible pour les 276 Mo du modèle (échec « Load failed ») ;
-         IndexedDB dispose d'un quota bien supérieur. */
-      const appConfig = Object.assign({}, webllm.prebuiltAppConfig, { cacheBackend: "indexeddb" });
-      engine = await webllm.CreateMLCEngine(activeModelId, {
-        appConfig: appConfig,
-        initProgressCallback: function (p) {
-          const pct = Math.round((p.progress || 0) * 100);
-          lastProgressText = p.text || "";
-          setStatus("loading", (p.text || "Chargement du modèle…") + " (" + pct + " %)");
-          if (progressCb) progressCb(pct, p.text || "");
+      /* Stockage du modèle sur iOS/Safari : le Cache API a un quota trop faible
+         pour 276 Mo, et IndexedDB échoue sur les gros shards (« Failed to store
+         params_shard_6.bin : Load failed », constaté sur iPhone le 2026-12-11).
+         OPFS (fichiers privés du navigateur) gère les gros fichiers en flux.
+         Chaîne de repli : opfs → indexeddb → cache, 2 tentatives par backend
+         (les shards déjà stockés sont réutilisés à la reprise). */
+      try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
+      const backends = ["opfs", "indexeddb", "cache"];
+      let lastErr = null;
+      engine = null;
+      for (const backend of backends) {
+        for (let attempt = 1; attempt <= 2 && !engine; attempt++) {
+          try {
+            const appConfig = Object.assign({}, webllm.prebuiltAppConfig, { cacheBackend: backend });
+            engine = await webllm.CreateMLCEngine(activeModelId, {
+              appConfig: appConfig,
+              initProgressCallback: function (p) {
+                const pct = Math.round((p.progress || 0) * 100);
+                lastProgressText = p.text || "";
+                setStatus("loading", (p.text || "Chargement du modèle…") + " (" + pct + " %, stockage " + backend + (attempt > 1 ? ", reprise" : "") + ")");
+                if (progressCb) progressCb(pct, p.text || "");
+              }
+            }, { context_window_size: 1024 });
+          } catch (e) {
+            lastErr = e; engine = null;
+            if (!/failed to store|load failed|failed to fetch|quota|network/i.test((e && e.message) || "")) throw e;
+          }
         }
-      }, { context_window_size: 1024 });
+        if (engine) break;
+      }
+      if (!engine) throw lastErr || new Error("Chargement impossible");
       setStatus("ready", "IA locale prête — modèle sur l'appareil, aucune donnée transmise.");
       return true;
     } catch (e) {
