@@ -219,7 +219,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
 <section class="view" id="view-assistant" style="display:none">
   <section class="card">
     <h2>🧠 IA locale (modèle sur l'appareil)</h2>
-    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v36 · build 2026-12-11 23:42</p>
+    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v37 · build 2026-12-11 23:46</p>
     <p class="empty" id="aiStorage" style="margin-top:2px">Stockage : —</p>
     <p class="empty" id="aiWebgpu" style="margin-top:2px">WebGPU : vérification…</p>
     <div id="aiJournal" class="empty" style="margin-top:6px;white-space:pre-line;font-size:12px;min-height:18px"></div>
@@ -243,7 +243,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
     <div id="aiDiag" class="empty" style="margin-top:10px;display:none"></div>
     <div id="aiSafariHelp" style="display:none;margin-top:10px">
       <p class="empty">WebGPU n'est pas disponible dans ce contexte. Deux causes possibles : navigateur intégré à une application (WebGPU bloqué), ou iOS antérieur à la version 26 (WebGPU absent de Safari). Pour utiliser l'IA locale :</p>
-      <p class="empty" style="margin-top:6px">1. Vérifie iOS : Réglages → Général → Mise à jour logicielle (iOS 18 ou plus recommandé).<br>2. Ouvre <strong>Safari</strong> sur ton iPhone.<br>3. Va sur <strong>berry93400.github.io/TON-DON</strong> (ou touche « Copier le lien » puis colle-le dans Safari).<br>4. Partager → « Sur l'écran d'accueil », puis ouvre TON-DOT depuis son icône.<br>5. Assistant → Activer l'IA locale.<br><br>Si WebGPU reste absent : vérifie que le <strong>mode Isolement</strong> (Lockdown Mode) n'est pas activé pour ce site (il désactive WebGPU).</p>
+      <p class="empty" style="margin-top:6px">1. Vérifie iOS : Réglages → Général → Mise à jour logicielle (iOS 26 requis pour WebGPU).<br>2. Ouvre <strong>Safari</strong> sur ton iPhone.<br>3. Va sur <strong>berry93400.github.io/TON-DON</strong> (ou touche « Copier le lien » puis colle-le dans Safari).<br>4. Partager → « Sur l'écran d'accueil », puis ouvre TON-DOT depuis son icône.<br>5. Assistant → Activer l'IA locale.<br><br>Si WebGPU reste absent : vérifie que le <strong>mode Isolement</strong> (Lockdown Mode) n'est pas activé pour ce site (il désactive WebGPU).</p>
       <button class="ghost" id="aiCopyLink" style="margin-top:8px;width:100%">📋 Copier le lien pour Safari</button>
     </div>
   </section>
@@ -399,7 +399,8 @@ window.TonDotAI = (function () {
     const isIOS = /iPhone|iPad|iPod/.test(ua);
     const isSafariUA = /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
     if (standalone || displayStandalone) return { context: "pwa", label: "Application installée (écran d'accueil)" };
-    if (isIOS && !isSafariUA) return { context: "webview", label: "Navigateur intégré à une application (WKWebView)" };
+    const cachesAbsent = typeof caches === "undefined";
+    if (isIOS && (!isSafariUA || cachesAbsent)) return { context: "webview", label: "Navigateur intégré à une application (WKWebView)" };
     if (isIOS && isSafariUA) return { context: "safari", label: "Safari" };
     return { context: "other", label: "Autre navigateur" };
   }
@@ -432,16 +433,12 @@ window.TonDotAI = (function () {
     const verMatch = ua.match(/Version\/(\d+)\./);
     d.safariVersion = verMatch ? Number(verMatch[1]) : null;
     if (!d.gpuPresent) {
-      if (d.safariVersion !== null && d.safariVersion >= 26) {
-        d.reason = "navigator.gpu absent alors que ce navigateur déclare Safari " + d.safariVersion + " (iOS 26+) : cause la plus probable, le mode Isolement (Lockdown Mode), qui désactive WebGPU et plafonne aussi la version iOS déclarée. Solution ciblée, sans désactiver ta protection : Réglages → Confidentialité et sécurité → Mode Isolement → Configurer la navigation Web → exclure uniquement berry93400.github.io, puis rouvrir TON-DOT dans Safari ou depuis l'écran d'accueil.";
-      } else if (d.iosVersion !== null && d.iosVersion < 26) {
-        d.reason = "navigator.gpu absent : WebGPU n'existe sur iPhone qu'à partir d'iOS 26 (Safari 26). Ce navigateur déclare iOS " + d.iosVersion + " (un navigateur intégré peut déclarer une version inférieure à l'iOS réel). Vérifie ta version dans Réglages → Général → Informations : si iOS 26+ est installé, la cause probable est le mode Isolement (Lockdown Mode), qui désactive WebGPU — solution ciblée : Réglages → Confidentialité et sécurité → Mode Isolement → Configurer la navigation Web → exclure uniquement berry93400.github.io, puis rouvrir TON-DOT dans Safari. Sinon, mets iOS à jour. L'iPhone lui-même est compatible.";
-      } else if (d.iosVersion !== null && d.iosVersion >= 26) {
-        d.reason = "navigator.gpu absent alors qu'iOS " + d.iosVersion + " prend WebGPU en charge : cause la plus probable, le mode Isolement (Lockdown Mode), qui désactive WebGPU" + (ctx.context === "webview" ? ", aggravée par ce navigateur intégré" : "") + ". Solution ciblée, sans désactiver ta protection : Réglages → Confidentialité et sécurité → Mode Isolement → Configurer la navigation Web → exclure uniquement berry93400.github.io, puis rouvrir TON-DOT dans Safari ou depuis l'écran d'accueil.";
-      } else if (ctx.context === "webview") {
-        d.reason = "navigator.gpu absent : les navigateurs intégrés aux applications (WKWebView) n'exposent généralement pas WebGPU, même sur un iPhone compatible. Ouvre TON-DOT dans Safari ou depuis l'écran d'accueil.";
+      if (ctx.context === "webview") {
+        d.reason = "Ce navigateur intégré n'a pas WebGPU. Ouvre TON-DOT dans Safari (ou depuis l'icône de l'écran d'accueil). WebGPU nécessite iOS 26 ou plus.";
+      } else if (ctx.context === "safari" || ctx.context === "pwa") {
+        d.reason = "navigator.gpu absent dans Safari alors qu'iOS 26+ est requis pour WebGPU : cause la plus probable, le mode Isolement (Lockdown Mode), qui désactive WebGPU. Solution ciblée, sans désactiver ta protection : Réglages → Confidentialité et sécurité → Mode Isolement → Configurer la navigation Web → exclure uniquement berry93400.github.io, puis rouvrir TON-DOT. Si iOS est inférieur à 26, mets-le à jour (Réglages → Général → Mise à jour logicielle).";
       } else {
-        d.reason = "navigator.gpu absent : WebGPU n'est pas exposé ici. Si tu es dans le navigateur intégré d'une application, ouvre TON-DOT dans Safari ou depuis l'écran d'accueil ; sinon, vérifie qu'iOS est à jour (26 ou plus).";
+        d.reason = "navigator.gpu absent : WebGPU n'est pas exposé ici. Ouvre TON-DOT dans Safari (ou depuis l'icône de l'écran d'accueil). WebGPU nécessite iOS 26 ou plus.";
       }
       return d;
     }
@@ -651,7 +648,7 @@ window.TonDotAI = (function () {
     activeModelId = modelKey === "quality" ? MODELS.quality.id : ((gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID);
     try {
       lastStage = "vérification réseau";
-      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v36)");
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v37)");
       const pf = await preflight();
       if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
       lastStage = "chargement du moteur WebLLM";
@@ -1352,7 +1349,7 @@ async function runDiagnostic(){
     "Backend de stockage : "+TonDotAI.getBackend(),
     "Modèle : "+TonDotAI.getActiveModelId(),
     ($("aiVersion")?$("aiVersion").textContent:""),
-    "Version iOS déclarée : "+(d.iosVersion?("iOS "+d.iosVersion):"non détectée")+" (iOS 18 ou plus recommandé)",
+    "Version iOS déclarée : "+(d.iosVersion?("iOS "+d.iosVersion):"non détectée")+" (iOS 26 requis pour WebGPU)",
     "Navigateur : "+d.userAgent
   ];
   if(d.reason)lines.push("Conclusion : "+d.reason);

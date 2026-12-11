@@ -525,7 +525,7 @@ async function runDiagnostic(){
     "Backend de stockage : "+TonDotAI.getBackend(),
     "Modèle : "+TonDotAI.getActiveModelId(),
     ($("aiVersion")?$("aiVersion").textContent:""),
-    "Version iOS déclarée : "+(d.iosVersion?("iOS "+d.iosVersion):"non détectée")+" (iOS 18 ou plus recommandé)",
+    "Version iOS déclarée : "+(d.iosVersion?("iOS "+d.iosVersion):"non détectée")+" (iOS 26 requis pour WebGPU)",
     "Navigateur : "+d.userAgent
   ];
   if(d.reason)lines.push("Conclusion : "+d.reason);
