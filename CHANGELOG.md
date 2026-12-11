@@ -29,3 +29,11 @@
 ## V1 (2026-12-11)
 
 - Action du jour, tâches, note rapide, mode hors ligne, installation PWA.
+
+## IA locale WebLLM (2026-12-11)
+
+- Intégration du modèle Qwen2.5-0.5B-Instruct-q4f16_1-MLC via WebLLM 0.2.89 (WebGPU, 100 % sur l'appareil).
+- Activation manuelle avec consentement, progression de téléchargement (~276 Mo), indicateur d'état, annulation de génération, réponses progressives, suppression du modèle.
+- Contexte local (tâches/objectifs) uniquement avec autorisation explicite ; création de tâches proposées par l'IA uniquement après confirmation.
+- Repli automatique sur l'assistant à règles si WebGPU ou le modèle est indisponible.
+- CSP limitée aux origines officielles du moteur et du modèle.

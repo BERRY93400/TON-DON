@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://cdn-lfs.huggingface.co https://cas-bridge.xethub.hf.co https://raw.githubusercontent.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TON-DOT">
@@ -153,8 +153,20 @@
 <!-- ============ ASSISTANT ============ -->
 <section class="view" id="view-assistant" style="display:none">
   <section class="card">
-    <h2>🤖 Assistant local</h2>
-    <p class="empty">Assistant 100 % local, basé sur des règles et tes données. Il ne transmet rien et n'est pas une IA générative. Exemples : « ajoute tâche appeler le garage », « résumé », « programme de demain », « priorités », « tâches en retard », « décompose objectif lancer mon activité ».</p>
+    <h2>🧠 IA locale (modèle sur l'appareil)</h2>
+    <p class="empty">Modèle <strong>Qwen2.5-0.5B-Instruct</strong> exécuté sur ton iPhone via WebGPU (moteur WebLLM). Téléchargement unique d'environ <strong>276 Mo</strong> depuis Hugging Face, uniquement si tu l'actives. Ensuite, tout fonctionne hors ligne et <strong>aucune conversation ni donnée n'est transmise</strong>. Mémoire graphique requise : environ 945 Mo.</p>
+    <p class="empty" id="aiStatus" style="margin-top:8px">⚪ IA locale désactivée — l'assistant à règles répond.</p>
+    <div class="progress" id="aiProgressWrap" style="display:none"><div id="aiProgressBar"></div></div>
+    <div class="row" style="margin-top:10px">
+      <button id="aiToggle" style="flex:1">Activer l'IA locale</button>
+      <button id="aiCancel" class="ghost" style="flex:1;display:none">⏹️ Annuler la génération</button>
+    </div>
+    <label class="lbl" style="flex-direction:row;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="aiDataConsent" style="width:auto"> Autoriser l'IA à lire mes tâches et objectifs locaux pour répondre</label>
+    <button class="ghost" id="aiDelete" style="margin-top:10px;width:100%">🗑️ Supprimer le modèle téléchargé</button>
+  </section>
+  <section class="card">
+    <h2>🤖 Assistant</h2>
+    <p class="empty">Sans l'IA locale, l'assistant à règles répond (100 % local). Exemples : « ajoute tâche appeler le garage », « résumé », « programme de demain », « priorités », « tâches en retard ».</p>
     <div id="chatLog" class="chat"></div>
     <div class="row" style="margin-top:10px">
       <input class="action-input" id="chatInput" placeholder="Écris ta demande en français…" maxlength="500">
@@ -257,7 +269,8 @@
   <button data-view="reglages" class="tab">⚙️<span>Réglages</span></button>
 </nav>
 
-<footer>TON-DOT Finale — tes données restent sur ton appareil, aucun compte, aucun coût.</footer>
+<footer>TON-DOT Finale + IA locale — tes données restent sur ton appareil, aucun compte, aucun coût.</footer>
+<script src="ai.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>

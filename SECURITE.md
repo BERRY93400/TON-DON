@@ -23,3 +23,10 @@ Les données personnelles restent sur l'appareil de l'utilisateur. Aucun compte,
 - Les notifications système sur iOS ne sont pas garanties application fermée ; les rappels fiables sont ceux affichés dans l'application.
 
 TON-DOT ne prétend pas être « sécurisé à 100 % » : ces protections réduisent les risques connus, sans pouvoir les éliminer tous.
+
+## IA locale (WebLLM)
+
+- Le modèle Qwen2.5-0.5B-Instruct-q4f16_1-MLC s'exécute sur l'appareil via WebGPU : aucune conversation, note, tâche ou document n'est transmis à Hugging Face, MLC ou tout autre tiers.
+- Seul le téléchargement initial des fichiers du modèle (environ 276 Mo, sur activation manuelle uniquement) contacte les origines officielles : cdn.jsdelivr.net (moteur WebLLM 0.2.89), huggingface.co et ses CDN de fichiers (cdn-lfs.huggingface.co, cas-bridge.xethub.hf.co), raw.githubusercontent.com (bibliothèque WebGPU). Ces requêtes ne contiennent aucune donnée personnelle.
+- Le modèle est mis en cache sur l'appareil pour un usage hors ligne ; Safari peut effacer les données du site, auquel cas un nouveau téléchargement est proposé.
+- L'IA ne lit les tâches/objectifs locaux que si la case d'autorisation est cochée, et ne crée des tâches qu'après confirmation explicite.

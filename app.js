@@ -419,12 +419,87 @@ function chatAdd(who,text){
   const log=$("chatLog");
   const div=document.createElement("div");div.className="msg "+who;
   div.textContent=text;log.appendChild(div);log.scrollTop=log.scrollHeight;
+  return div;
+}
+/* ===== IA locale WebLLM : activation, contexte consenti, actions confirmées ===== */
+let aiHistory=[];
+function aiStatusUI(s,detail){
+  const icons={off:"⚪",loading:"🟡",ready:"🟢",unavailable:"🔴",error:"🔴"};
+  $("aiStatus").textContent=(icons[s]||"⚪")+" "+(detail||s);
+  $("aiToggle").textContent=(s==="ready"||s==="loading")?"Désactiver l'IA locale":"Activer l'IA locale";
+  $("aiProgressWrap").style.display=s==="loading"?"block":"none";
+  $("aiCancel").style.display=TonDotAI.isGenerating()?"block":"none";
+}
+if(window.TonDotAI){TonDotAI.setOnStatus(aiStatusUI);}
+$("aiToggle").onclick=async()=>{
+  if(!window.TonDotAI){$("aiStatus").textContent="🔴 Module IA introuvable. L'assistant à règles reste actif.";return;}
+  const s=TonDotAI.getStatus();
+  if(s==="ready"||s==="loading"){await TonDotAI.unload();return;}
+  const cached=await TonDotAI.modelCached();
+  const gpu=await TonDotAI.checkWebGPU();
+  if(!gpu.ok){$("aiStatus").textContent="🔴 IA indisponible : "+gpu.reason+" L'assistant à règles reste actif.";return;}
+  const mem=navigator.deviceMemory?(" Mémoire détectée : environ "+navigator.deviceMemory+" Go."):"";
+  const ok=confirm(cached?"Le modèle est déjà sur l'appareil : le charger maintenant ? (aucun téléchargement)":"Télécharger le modèle Qwen2.5-0.5B (environ 276 Mo) depuis Hugging Face ?\n\nSeuls les fichiers du modèle sont téléchargés : aucune donnée personnelle n'est envoyée."+mem+"\n\nConseil : utilise le Wi-Fi.");
+  if(!ok)return;
+  const loaded=await TonDotAI.load((pct)=>{$("aiProgressBar").style.width=pct+"%";});
+  if(loaded)chatAdd("bot","🧠 IA locale prête. Je réponds maintenant avec le modèle sur ton appareil — rien ne sort du téléphone. Active la case « lire mes tâches » si tu veux des réponses basées sur tes données.");
+};
+$("aiCancel").onclick=()=>{TonDotAI.cancel();};
+$("aiDelete").onclick=async()=>{
+  if(!confirm("Supprimer le modèle téléchargé de cet appareil ?\n\nIl faudra le retélécharger (276 Mo) pour réactiver l'IA."))return;
+  await TonDotAI.deleteModel();
+};
+function aiContext(){
+  if(!$("aiDataConsent").checked)return "";
+  const open=state.tasks.filter(t=>!t.done&&!t.archived);
+  const late=open.filter(t=>t.due&&t.due<dayKey);
+  const cs=computeStats(state.history,dayKey);
+  let ctx="\n\nDonnées locales de l'utilisateur (à utiliser pour répondre) :";
+  ctx+="\n- Action du jour : "+(state.action||"non définie")+(state.actionDone?" (terminée)":"");
+  ctx+="\n- Tâches ouvertes ("+open.length+") : "+open.slice(0,12).map(t=>t.text+(t.due?" [échéance "+t.due+"]":"")+" [priorité "+t.priority+"]").join(" ; ");
+  ctx+="\n- Tâches en retard : "+late.length;
+  ctx+="\n- Objectifs actifs : "+state.projects.filter(p=>!p.archived).map(p=>p.name+" ("+projectProgress(p,state.tasks)+"%)").join(" ; ");
+  ctx+="\n- Accomplissements aujourd'hui : "+state.history.filter(h=>h.date===dayKey).map(h=>h.text).join(" ; ");
+  ctx+="\n- Série de jours actifs : "+cs.streak+", cette semaine : "+cs.week+", ce mois : "+cs.month;
+  ctx+="\n- Temps disponible par jour : "+(state.profile.minutes||60)+" minutes";
+  return ctx;
+}
+function proposeActionsFromAI(text,anchor){
+  const lines=text.split("\n").map(l=>l.trim()).filter(l=>/^([-*•]|\d+[.)])\s+/.test(l)).map(l=>l.replace(/^([-*•]|\d+[.)])\s+/,"").slice(0,200)).filter(Boolean);
+  if(!lines.length)return;
+  const btn=document.createElement("button");
+  btn.className="ghost";btn.style.marginTop="8px";btn.style.width="100%";
+  btn.textContent="➕ Créer ces "+lines.length+" tâche(s) proposée(s) (confirmation demandée)";
+  btn.onclick=()=>{
+    if(!confirm("Créer ces tâches dans TON-DOT ?\n\n"+lines.map((l,i)=>(i+1)+". "+l).join("\n")))return;
+    lines.forEach(l=>state.tasks.push({id:uid(),text:l,done:false,priority:"normale",effort:"moyen",duration:0,due:"",domain:"Personnel",projectId:"",notes:"Proposée par l'IA locale, confirmée par l'utilisateur",archived:false,postponed:0}));
+    save();renderAll();btn.remove();
+    chatAdd("bot","✅ "+lines.length+" tâche(s) créée(s) après ta confirmation.");
+  };
+  anchor.after(btn);
+}
+async function chatSendAI(v){
+  const sys="Tu es l'assistant personnel local de TON-DOT. Réponds en français, de façon concise et concrète. Tu fonctionnes entièrement sur l'appareil de l'utilisateur. Pour proposer des tâches, liste-les avec des tirets. N'invente pas de données absentes du contexte."+aiContext();
+  aiHistory.push({role:"user",content:v});
+  const bubble=chatAdd("bot","…");
+  $("aiCancel").style.display="block";
+  try{
+    const reply=await TonDotAI.generate([{role:"system",content:sys}].concat(aiHistory.slice(-6)),(partial)=>{
+      bubble.textContent=partial;$("chatLog").scrollTop=$("chatLog").scrollHeight;
+    });
+    bubble.textContent=reply||"(réponse vide)";
+    aiHistory.push({role:"assistant",content:reply});
+    proposeActionsFromAI(reply,bubble);
+  }catch(e){
+    bubble.textContent="⚠️ L'IA locale a échoué ("+(e&&e.message?e.message:e)+"). Je réponds avec l'assistant à règles :\n"+assistantReply(v);
+  }finally{$("aiCancel").style.display="none";}
 }
 function chatSend(){
   const v=$("chatInput").value.trim();if(!v)return;
   $("chatInput").value="";
   chatAdd("user",v);
-  chatAdd("bot",assistantReply(v));
+  if(window.TonDotAI&&TonDotAI.getStatus()==="ready"){chatSendAI(v);}
+  else chatAdd("bot",assistantReply(v));
 }
 $("chatSend").onclick=chatSend;
 $("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")chatSend();});
