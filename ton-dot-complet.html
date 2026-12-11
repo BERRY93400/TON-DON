@@ -1414,7 +1414,7 @@ function analyzeCode(code,filename){
     if(/console\.log/.test(l))issues.push("ligne "+(i+1)+" : console.log laissé");
     if(/\beval\s*\(/.test(l))issues.push("ligne "+(i+1)+" : fonction eval dangereuse");
     if(/innerHTML\s*=/.test(l)&&/\+/.test(l))issues.push("ligne "+(i+1)+" : innerHTML concaténé (risque XSS)");
-    if(/(api[_-]?key|password|secret|token)\s*[:=]\s*["'][^"']{8,}["']/i.test(l))issues.push("ligne "+(i+1)+" : ⚠️ secret possible en clair — ne jamais publier");
+    if(/(api[_-]?key|password|secret|token)\s*[:=]\s*["'][^"']{8,}["']/i.test(l)||/\b(sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,})/.test(l))issues.push("ligne "+(i+1)+" : ⚠️ secret possible en clair — ne jamais publier");
     if(l.length>200)issues.push("ligne "+(i+1)+" : ligne très longue ("+l.length+" car.)");
   });
   const opens=(code.match(/\{/g)||[]).length, closes=(code.match(/\}/g)||[]).length;
