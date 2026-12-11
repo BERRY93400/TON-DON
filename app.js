@@ -533,6 +533,7 @@ async function runDiagnostic(){
   box.replaceChildren();
   lines.forEach(l=>{const p=document.createElement("p");p.textContent=l;p.style.marginTop="4px";box.appendChild(p);});
   $("aiSafariHelp").style.display=(!d.gpuPresent||!d.adapterOk)?"block":"none";
+  if($("aiLockdownHelp"))$("aiLockdownHelp").style.display=(d.context==="safari"||d.context==="pwa")?"inline":"none";
   return d;
 }
 $("aiDiagBtn").onclick=runDiagnostic;
