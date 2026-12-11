@@ -133,6 +133,67 @@ window.TonDotAI = (function () {
     return "Étape « " + lastStage + " » — " + (name ? name + " : " : "") + msg + "." + hint + " L'assistant à règles reste actif ; touche « Réessayer » pour relancer.";
   }
 
+  /* Téléchargement robuste du modèle : morceaux de 8 Mo (requêtes Range),
+     écriture OPFS par blocs, reprise sans retélécharger les fichiers complets,
+     3 essais par morceau avec délai croissant, vérification de taille finale.
+     Les fichiers sont ensuite servis localement par le service worker. */
+  const MODEL_FILES = [
+    ["mlc-chat-config.json", 2041], ["ndarray-cache.json", 102431], ["tensor-cache.json", 102431],
+    ["tokenizer_config.json", 7308], ["vocab.json", 2776833], ["merges.txt", 1671839],
+    ["tokenizer.json", 7031645],
+    ["params_shard_0.bin", 68067328], ["params_shard_1.bin", 33234176], ["params_shard_2.bin", 33505280],
+    ["params_shard_3.bin", 33053696], ["params_shard_4.bin", 33020928], ["params_shard_5.bin", 29211648],
+    ["params_shard_6.bin", 33297408], ["params_shard_7.bin", 14605824],
+    ["Qwen2-0.5B-Instruct-q4f16_1_cs1k-webgpu.wasm", 5742843]
+  ];
+  const WASM_URL = "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/Qwen2-0.5B-Instruct-q4f16_1_cs1k-webgpu.wasm";
+  function fileUrl(name) {
+    return name.endsWith(".wasm") ? WASM_URL : "https://huggingface.co/mlc-ai/" + MODEL_ID + "/resolve/main/" + name;
+  }
+  const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+
+  async function downloadModelFiles(progressCb) {
+    const total = MODEL_FILES.reduce(function (a, f) { return a + f[1]; }, 0);
+    let done = 0;
+    const root = await navigator.storage.getDirectory();
+    const dir = await root.getDirectoryHandle("tondot-model", { create: true });
+    for (const [name, size] of MODEL_FILES) {
+      const handle = await dir.getFileHandle(name, { create: true });
+      let existing = 0;
+      try { existing = (await handle.getFile()).size; } catch (e) {}
+      if (existing === size) { done += size; continue; }
+      if (existing > size) { const w = await handle.createWritable(); await w.truncate(0); await w.close(); existing = 0; }
+      let offset = existing;
+      const CHUNK = 8 * 1024 * 1024;
+      while (offset < size) {
+        const end = Math.min(offset + CHUNK, size) - 1;
+        let ok = false, lastErr = null;
+        for (let attempt = 1; attempt <= 3 && !ok; attempt++) {
+          try {
+            const r = await fetch(fileUrl(name), { headers: { "Range": "bytes=" + offset + "-" + end } });
+            if (!r.ok && r.status !== 206) throw new Error("HTTP " + r.status);
+            const buf = await r.arrayBuffer();
+            if (buf.byteLength === 0) throw new Error("morceau vide");
+            const w = await handle.createWritable({ keepExistingData: true });
+            await w.seek(offset); await w.write(buf); await w.close();
+            offset += buf.byteLength; ok = true;
+          } catch (e) { lastErr = e; await sleep(1000 * attempt); }
+        }
+        if (!ok) throw new Error("Téléchargement bloqué sur " + name + " à " + Math.round(offset / 1048576) + " Mo : " + (lastErr && lastErr.message ? lastErr.message : lastErr));
+        const pct = Math.round(((done + offset) / total) * 100);
+        setStatus("loading", "Téléchargement du modèle : " + name + " — " + pct + " % (stockage OPFS, correctif v22)");
+        if (progressCb) progressCb(pct, name);
+      }
+      const finalSize = (await handle.getFile()).size;
+      if (finalSize !== size) {
+        const w = await handle.createWritable(); await w.truncate(0); await w.close();
+        throw new Error("Fichier incomplet après téléchargement : " + name + " (" + finalSize + "/" + size + " octets). Relance le chargement, il reprendra proprement.");
+      }
+      done += size;
+    }
+    return true;
+  }
+
   async function load(progressCb) {
     if (status === "ready" && engine) return true;
     const gpu = await checkWebGPU();
@@ -140,20 +201,19 @@ window.TonDotAI = (function () {
     activeModelId = (gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID;
     try {
       lastStage = "vérification réseau";
-      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v21)");
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v22)");
       const pf = await preflight();
       if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
       lastStage = "chargement du moteur WebLLM";
       setStatus("loading", "Chargement du moteur WebLLM…");
       const webllm = await import(WEBLLM_URL);
-      lastStage = "téléchargement et compilation du modèle";
-      /* Stockage du modèle sur iOS/Safari : le Cache API a un quota trop faible
-         pour 276 Mo, et IndexedDB échoue sur les gros shards (« Failed to store
-         params_shard_6.bin : Load failed », constaté sur iPhone le 2026-12-11).
-         OPFS (fichiers privés du navigateur) gère les gros fichiers en flux.
-         Chaîne de repli : opfs → indexeddb → cache, 2 tentatives par backend
-         (les shards déjà stockés sont réutilisés à la reprise). */
+      lastStage = "téléchargement du modèle par morceaux";
+      /* Safari échoue sur les gros téléchargements directs (32 à 65 Mo) :
+         on pré-télécharge chaque fichier par morceaux de 8 Mo dans OPFS,
+         puis le service worker sert ces fichiers localement au moteur. */
       try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
+      await downloadModelFiles(progressCb);
+      lastStage = "compilation du modèle";
       const backends = ["opfs", "indexeddb", "cache"];
       let lastErr = null;
       engine = null;
@@ -223,6 +283,12 @@ window.TonDotAI = (function () {
             removed++;
           }
         }
+      }
+    } catch (e) {}
+    try {
+      const root = await navigator.storage.getDirectory();
+      for (const d of ["tondot-model", "tvmjs-opfs-store"]) {
+        try { await root.removeEntry(d, { recursive: true }); removed++; } catch (e) {}
       }
     } catch (e) {}
     setStatus("off", removed ? "Modèle supprimé de l'appareil (" + removed + " stockage(s) effacé(s))." : "Aucun modèle en cache à supprimer.");

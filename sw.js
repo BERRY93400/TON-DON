@@ -1,4 +1,4 @@
-const CACHE = "tondot-v21";
+const CACHE = "tondot-v22";
 const ASSETS = ["./", "index.html", "style.css", "app.js", "ai.js", "ai-worker.js", "manifest.webmanifest", "icon-photo-192.png", "icon-photo-512.png", "assets/accueil.jpg"];
 
 self.addEventListener("install", (event) => {
@@ -15,9 +15,37 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+/* Modèle IA : sert les fichiers pré-téléchargés dans OPFS (dossier
+   "tondot-model") pour éviter les gros téléchargements directs de Safari.
+   Si le fichier local est absent ou incomplet, laisse passer le réseau. */
+const MODEL_FILES = {
+  "merges.txt": 1671839, "mlc-chat-config.json": 2041, "ndarray-cache.json": 102431,
+  "params_shard_0.bin": 68067328, "params_shard_1.bin": 33234176, "params_shard_2.bin": 33505280,
+  "params_shard_3.bin": 33053696, "params_shard_4.bin": 33020928, "params_shard_5.bin": 29211648,
+  "params_shard_6.bin": 33297408, "params_shard_7.bin": 14605824, "tensor-cache.json": 102431,
+  "tokenizer.json": 7031645, "tokenizer_config.json": 7308, "vocab.json": 2776833,
+  "Qwen2-0.5B-Instruct-q4f16_1_cs1k-webgpu.wasm": 5742843
+};
+async function serveModelFile(name) {
+  try {
+    const root = await navigator.storage.getDirectory();
+    const dir = await root.getDirectoryHandle("tondot-model");
+    const handle = await dir.getFileHandle(name);
+    const file = await handle.getFile();
+    if (file.size !== MODEL_FILES[name]) return null;
+    return new Response(file.stream(), { headers: { "Content-Type": "application/octet-stream", "Content-Length": String(file.size) } });
+  } catch (e) { return null; }
+}
+
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
-  if (new URL(event.request.url).origin !== self.location.origin) return;
+  const reqUrl = new URL(event.request.url);
+  const base = reqUrl.pathname.split("/").pop();
+  if ((reqUrl.hostname === "huggingface.co" || reqUrl.hostname === "raw.githubusercontent.com") && MODEL_FILES[base] !== undefined) {
+    event.respondWith(serveModelFile(base).then((local) => local || fetch(event.request)));
+    return;
+  }
+  if (reqUrl.origin !== self.location.origin) return;
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const network = fetch(event.request)
