@@ -434,7 +434,19 @@ function aiStatusUI(s,detail){
   if(s==="ready"||s==="loading")$("aiSafariHelp").style.display="none";
   $("aiCancel").style.display=TonDotAI.isGenerating()?"block":"none";
 }
-if(window.TonDotAI){TonDotAI.setOnStatus(aiStatusUI);}
+if(window.TonDotAI){TonDotAI.setOnStatus(aiStatusUI);TonDotAI.checkWebGPU().catch(()=>{});if(TonDotAI.isQuality())$("aiQuality").checked=true;}
+$("aiQuality").onchange=async()=>{
+  const on=$("aiQuality").checked;
+  if(on&&!confirm("Mode qualité : télécharger le modèle 1,5 Md (environ 880 Mo) ?\n\nUtilise le Wi-Fi. La mémoire graphique requise est élevée (environ 2,7 Go) : si le chargement échoue, retour automatique au modèle 0,5 Md.")){$("aiQuality").checked=false;return;}
+  TonDotAI.setQuality(on);
+  if(TonDotAI.getStatus()==="ready"||TonDotAI.getStatus()==="loading")await TonDotAI.unload();
+  chatAdd("bot",on?"Mode qualité activé : le prochain chargement utilisera le modèle 1,5 Md.":"Mode qualité désactivé : modèle 0,5 Md.");
+};
+$("aiCopyJournal").onclick=async()=>{
+  const txt=($("aiVersion").textContent+"\n"+$("aiStorage").textContent+"\n"+$("aiWebgpu").textContent+"\n"+TonDotAI.getJournal().join("\n"));
+  try{await navigator.clipboard.writeText(txt);$("aiCopyJournal").textContent="✅ Journal copié";}catch(e){$("aiCopyJournal").textContent="Copie impossible dans ce navigateur";}
+  setTimeout(()=>$("aiCopyJournal").textContent="📋 Copier le journal",2000);
+};
 $("aiToggle").onclick=async()=>{
   if(!window.TonDotAI){$("aiStatus").textContent="🔴 Module IA introuvable. L'assistant à règles reste actif.";return;}
   const s=TonDotAI.getStatus();
@@ -443,7 +455,7 @@ $("aiToggle").onclick=async()=>{
   const gpu=await TonDotAI.checkWebGPU();
   if(!gpu.ok){$("aiStatus").textContent="🔴 IA indisponible : "+gpu.reason+" L'assistant à règles reste actif.";runDiagnostic();return;}
   const mem=navigator.deviceMemory?(" Mémoire détectée : environ "+navigator.deviceMemory+" Go."):"";
-  const ok=confirm(cached?"Le modèle est déjà sur l'appareil : le charger maintenant ? (aucun téléchargement)":"Télécharger le modèle Qwen2.5-0.5B (environ 276 Mo) depuis Hugging Face ?\n\nSeuls les fichiers du modèle sont téléchargés : aucune donnée personnelle n'est envoyée."+mem+"\n\nConseil : utilise le Wi-Fi.");
+  const ok=confirm(cached?"Le modèle est déjà sur l'appareil : le charger maintenant ? (aucun téléchargement)":"Télécharger le modèle "+(TonDotAI.isQuality()?"Qwen2.5-1.5B (environ 880 Mo)":"Qwen2.5-0.5B (environ 276 Mo)")+" depuis Hugging Face ?\n\nSeuls les fichiers du modèle sont téléchargés : aucune donnée personnelle n'est envoyée."+mem+"\n\nConseil : utilise le Wi-Fi.");
   if(!ok)return;
   const loaded=await TonDotAI.load((pct)=>{$("aiProgressBar").style.width=pct+"%";});
   if(loaded)chatAdd("bot","🧠 IA locale prête. Je réponds maintenant avec le modèle sur ton appareil — rien ne sort du téléphone. Active la case « lire mes tâches » si tu veux des réponses basées sur tes données.");
@@ -460,14 +472,19 @@ async function runDiagnostic(){
     "shader-f16 : "+(d.f16?"oui":"non"),
     "Mémoire appareil (deviceMemory) : "+(d.deviceMemory?("environ "+d.deviceMemory+" Go"):"non exposée par ce navigateur"),
     "Stockage du site : "+(d.storageEstimate?("utilisé "+Math.round(d.storageEstimate.usage/1048576)+" Mo / quota "+Math.round(d.storageEstimate.quota/1048576)+" Mo"):"non mesurable"),
-    "Version iOS déclarée : "+(d.iosVersion?("iOS "+d.iosVersion+(d.iosVersion<26?" — WebGPU exige iOS 26+":"")):"non détectée"),
+    "Stockage persistant : "+(d.persisted===null?"non mesurable":(d.persisted?"oui":"non")),
+    "Limites GPU : "+(d.limits?("maxBufferSize "+Math.round(d.limits.maxBufferSize/1048576)+" Mo · maxStorageBufferBindingSize "+Math.round(d.limits.maxStorageBufferBindingSize/1048576)+" Mo"):"non exposées"),
+    "Backend de stockage : "+TonDotAI.getBackend(),
+    "Modèle : "+TonDotAI.getActiveModelId(),
+    ($("aiVersion")?$("aiVersion").textContent:""),
+    "Version iOS déclarée : "+(d.iosVersion?("iOS "+d.iosVersion):"non détectée")+" (iOS 18 ou plus recommandé)",
     "Navigateur : "+d.userAgent
   ];
   if(d.reason)lines.push("Conclusion : "+d.reason);
   else lines.push("Conclusion : WebGPU prêt pour le modèle "+(d.f16?"q4f16":"q4f32")+".");
   box.replaceChildren();
   lines.forEach(l=>{const p=document.createElement("p");p.textContent=l;p.style.marginTop="4px";box.appendChild(p);});
-  $("aiSafariHelp").style.display=(d.context==="webview"||!d.gpuPresent)?"block":"none";
+  $("aiSafariHelp").style.display=(!d.gpuPresent||!d.adapterOk)?"block":"none";
   return d;
 }
 $("aiDiagBtn").onclick=runDiagnostic;
@@ -486,7 +503,7 @@ function aiContext(){
   const cs=computeStats(state.history,dayKey);
   let ctx="\n\nDonnées locales de l'utilisateur (à utiliser pour répondre) :";
   ctx+="\n- Action du jour : "+(state.action||"non définie")+(state.actionDone?" (terminée)":"");
-  ctx+="\n- Tâches ouvertes ("+open.length+") : "+open.slice(0,12).map(t=>t.text+(t.due?" [échéance "+t.due+"]":"")+" [priorité "+t.priority+"]").join(" ; ");
+  ctx+="\n- Tâches ("+Math.min(open.length,10)+" max) : "+open.slice(0,10).map(t=>t.text+(t.due?" [échéance "+t.due+"]":"")+" [statut : ouverte]").join(" ; ");
   ctx+="\n- Tâches en retard : "+late.length;
   ctx+="\n- Objectifs actifs : "+state.projects.filter(p=>!p.archived).map(p=>p.name+" ("+projectProgress(p,state.tasks)+"%)").join(" ; ");
   ctx+="\n- Accomplissements aujourd'hui : "+state.history.filter(h=>h.date===dayKey).map(h=>h.text).join(" ; ");
@@ -509,7 +526,7 @@ function proposeActionsFromAI(text,anchor){
   anchor.after(btn);
 }
 async function chatSendAI(v){
-  const sys="Tu es un assistant en français. Réponds en 1 à 3 phrases courtes, simples, sans inventer. Si le message est une salutation, salue brièvement et propose ton aide pour les tâches. N'invente jamais de données : utilise uniquement les tâches fournies si elles sont données."+aiContext();
+  const sys="Tu es l'assistant de TON-DOT. Réponds toujours en français, en 1 à 3 phrases courtes et simples. N'invente jamais d'informations. Si le message est une salutation, salue brièvement et propose ton aide pour les tâches. Utilise uniquement les tâches fournies si elles sont données. Si tu ne sais pas, dis-le."+aiContext();
   aiHistory.push({role:"user",content:v});
   const bubble=chatAdd("bot","…");
   $("aiCancel").style.display="block";
@@ -517,8 +534,19 @@ async function chatSendAI(v){
     const reply=await TonDotAI.generate([{role:"system",content:sys}].concat(aiHistory.slice(-6)),(partial)=>{
       bubble.textContent=partial;$("chatLog").scrollTop=$("chatLog").scrollHeight;
     });
-    bubble.textContent=reply||"(réponse vide)";
-    aiHistory.push({role:"assistant",content:reply});
+    /* Filtre qualité : réponse vide, répétitive ou non française → assistant à règles. */
+    const clean=(reply||"").trim();
+    const words=clean.toLowerCase().split(/\s+/).filter(Boolean);
+    const frWords=words.filter(w=>/^(je|tu|il|elle|nous|vous|les|des|une|un|le|la|et|est|pour|avec|dans|sur|pas|que|qui|ton|tes|ta|mes|à|de|du|en|au|aux|ce|cette|sont|peut|veux|fais|dis|merci|salut|bonjour)$/.test(w)).length;
+    const linesRep=clean.split("\n").filter(Boolean);
+    const repetitive=linesRep.length>1&&new Set(linesRep).size===1;
+    if(!clean||repetitive||(words.length>6&&frWords/words.length<0.08)){
+      bubble.textContent=assistantReply(v);
+      aiHistory.push({role:"assistant",content:bubble.textContent});
+      return;
+    }
+    bubble.textContent=clean;
+    aiHistory.push({role:"assistant",content:clean});
     proposeActionsFromAI(reply,bubble);
   }catch(e){
     bubble.textContent="⚠️ L'IA locale a échoué ("+(e&&e.message?e.message:e)+"). Je réponds avec l'assistant à règles :\n"+assistantReply(v);

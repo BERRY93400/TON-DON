@@ -1,4 +1,4 @@
-const CACHE = "tondot-v25";
+const CACHE = "tondot-v26";
 const ASSETS = ["./", "index.html", "style.css", "app.js", "ai.js", "ai-worker.js", "manifest.webmanifest", "icon-photo-192.png", "icon-photo-512.png", "assets/accueil.jpg"];
 
 self.addEventListener("install", (event) => {
@@ -26,13 +26,21 @@ const MODEL_FILES = {
   "tokenizer.json": 7031645, "tokenizer_config.json": 7308, "vocab.json": 2776833,
   "Qwen2-0.5B-Instruct-q4f16_1_cs1k-webgpu.wasm": 5742843
 };
-async function serveModelFile(name) {
+const MODEL_FILES_15 = {
+  "merges.txt": 1671839, "mlc-chat-config.json": 2043, "ndarray-cache.json": 124489,
+  "params_shard_0.bin": 116686848, "params_shard_1.bin": 22330368, "tensor-cache.json": 124489,
+  "tokenizer.json": 7031645, "tokenizer_config.json": 7308, "vocab.json": 2776833,
+  "params_shard_29.bin": 18589696, "Qwen2-1.5B-Instruct-q4f16_1_cs1k-webgpu.wasm": 6225379
+};
+for (let i = 2; i <= 28; i++) MODEL_FILES_15["params_shard_" + i + ".bin"] = 26331136;
+async function serveModelFile(name, is15) {
   try {
+    const map = is15 ? MODEL_FILES_15 : MODEL_FILES;
     const root = await navigator.storage.getDirectory();
-    const dir = await root.getDirectoryHandle("tondot-model");
+    const dir = await root.getDirectoryHandle(is15 ? "tondot-model-15" : "tondot-model");
     const handle = await dir.getFileHandle(name);
     const file = await handle.getFile();
-    if (file.size !== MODEL_FILES[name]) return null;
+    if (file.size !== map[name]) return null;
     return new Response(file.stream(), { headers: { "Content-Type": "application/octet-stream", "Content-Length": String(file.size) } });
   } catch (e) { return null; }
 }
@@ -41,8 +49,10 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const reqUrl = new URL(event.request.url);
   const base = reqUrl.pathname.split("/").pop();
-  if ((reqUrl.hostname === "huggingface.co" || reqUrl.hostname === "raw.githubusercontent.com") && MODEL_FILES[base] !== undefined) {
-    event.respondWith(serveModelFile(base).then((local) => local || fetch(event.request)));
+  const is15 = reqUrl.pathname.includes("1.5B");
+  const map = is15 ? MODEL_FILES_15 : MODEL_FILES;
+  if ((reqUrl.hostname === "huggingface.co" || reqUrl.hostname === "raw.githubusercontent.com") && map[base] !== undefined) {
+    event.respondWith(serveModelFile(base, is15).then((local) => local || fetch(event.request)));
     return;
   }
   if (reqUrl.origin !== self.location.origin) return;

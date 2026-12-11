@@ -1,0 +1,1554 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://cdn-lfs.huggingface.co https://cas-bridge.xethub.hf.co https://*.xethub.hf.co https://raw.githubusercontent.com; worker-src 'self' blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TON-DOT">
+<title>TON-DOT — Assistant personnel</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-photo-192.png">
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--accent:#38bdf8;--ok:#4ade80;--input:#0b1220;--border:#334155}
+html[data-theme="light"]{--bg:#f1f5f9;--card:#ffffff;--text:#0f172a;--muted:#64748b;--accent:#0284c7;--ok:#16a34a;--input:#f8fafc;--border:#cbd5e1}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);padding:20px 16px 110px;max-width:560px;margin:0 auto}
+header{margin:12px 0 16px}
+h1{font-size:28px;letter-spacing:.5px}
+h1 span{color:var(--accent)}
+.date{color:var(--muted);margin-top:4px;text-transform:capitalize}
+.greeting{font-size:17px;margin-top:6px}
+.banner{background:var(--card);border:1px solid var(--accent);border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:15px}
+.hero{margin:0 0 16px;border-radius:16px;overflow:hidden;background:var(--card)}
+.hero img{display:block;width:100%;height:auto;max-height:52vh;object-fit:cover;object-position:center 28%}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:16px}
+.card h2{font-size:15px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:12px}
+.action-input,.note-input,input[type="date"],input[type="time"],input[type="number"],select{width:100%;background:var(--input);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:12px;font-size:16px}
+label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+.lbl{margin-top:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.row{display:flex;gap:8px}
+.row input{flex:1}
+button{background:var(--accent);color:#082f49;border:none;border-radius:10px;padding:12px 16px;font-size:16px;font-weight:600;cursor:pointer;min-height:44px}
+button.ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
+ul{list-style:none}
+li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+li:last-child{border-bottom:none}
+li .txt{flex:1;font-size:15px;line-height:1.35}
+li.done .txt{text-decoration:line-through;color:var(--muted)}
+.check{width:28px;height:28px;min-height:28px;border-radius:50%;border:2px solid var(--accent);background:transparent;flex:none;cursor:pointer;padding:0}
+li.done .check{background:var(--ok);border-color:var(--ok)}
+.del{background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer;padding:6px;min-height:36px}
+.big-action{font-size:20px;line-height:1.4;min-height:28px}
+.empty{color:var(--muted);font-size:14px;line-height:1.45}
+.progress{height:8px;background:var(--input);border-radius:4px;overflow:hidden;margin-top:10px}
+.progress div{height:100%;background:var(--ok);width:0%;transition:width .3s}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.stats div{background:var(--input);border-radius:10px;padding:10px 4px}
+.stats strong{display:block;font-size:17px;color:var(--accent)}
+.stats span{font-size:11px;color:var(--muted)}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;text-transform:capitalize}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal-head{font-size:12px;color:var(--muted);padding:4px 0}
+.cal-day{background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 0;font-size:14px;cursor:pointer;min-height:38px}
+.cal-day.active{border-color:var(--ok);color:var(--ok);font-weight:700}
+.cal-day.today{background:var(--accent);color:#082f49;font-weight:700}
+.cal-day.selected{outline:2px solid var(--accent)}
+.hist-day{color:var(--muted);font-size:13px;text-transform:capitalize;margin:14px 0 2px}
+.proj{border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px}
+.note-body{white-space:pre-wrap;font-size:15px;line-height:1.5;margin-top:8px;word-break:break-word}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow-y:auto;margin-top:12px}
+.msg{border-radius:14px;padding:10px 12px;font-size:15px;line-height:1.45;white-space:pre-wrap;word-break:break-word;max-width:92%}
+.msg.user{align-self:flex-end;background:var(--accent);color:#082f49}
+.msg.bot{align-self:flex-start;background:var(--input);border:1px solid var(--border)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{font-size:13px;padding:8px 10px;min-height:36px}
+.tabbar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--border);display:flex;justify-content:space-around;padding:6px 2px calc(6px + env(safe-area-inset-bottom));z-index:10}
+.tab{background:none;color:var(--muted);font-size:19px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 6px;min-height:48px}
+.tab span{font-size:10px}
+.tab.active{color:var(--accent)}
+footer{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
+@media (max-width:380px){.stats{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}}
+
+</style>
+</head>
+<body>
+<header>
+  <h1>TON<span>-DOT</span></h1>
+  <p class="date" id="date"></p>
+  <p class="greeting" id="greeting"></p>
+</header>
+
+<div id="reminderBanner" class="banner" style="display:none"></div>
+
+<main>
+<!-- ============ ACCUEIL ============ -->
+<section class="view" id="view-accueil">
+  <figure class="hero">
+    <img src="assets/accueil.jpg" alt="Broklin assis avec une manette de jeu, accompagné d'un personnage illustré souriant derrière lui" width="720" height="1280" loading="eager" decoding="async">
+  </figure>
+  <section class="card">
+    <h2>🎯 Mon action du jour</h2>
+    <p class="big-action" id="actionText"></p>
+    <div class="row" style="margin-top:12px">
+      <input class="action-input" id="actionInput" placeholder="Écris ton action principale…" maxlength="200">
+      <button id="actionSave">OK</button>
+    </div>
+    <button class="ghost" id="actionDone" style="margin-top:10px;width:100%">✅ Action terminée</button>
+  </section>
+  <section class="card">
+    <h2>📈 Progression du jour</h2>
+    <div class="progress"><div id="dayProgressBar"></div></div>
+    <p class="empty" id="dayProgressText" style="margin-top:8px"></p>
+    <div class="stats" style="margin-top:12px">
+      <div><strong id="dashStreak">0</strong><span>série (jours)</span></div>
+      <div><strong id="dashWeek">0</strong><span>cette semaine</span></div>
+      <div><strong id="dashLate">0</strong><span>en retard</span></div>
+      <div><strong id="dashGoals">0</strong><span>objectifs actifs</span></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>⭐ Tâches prioritaires</h2>
+    <ul id="dashTasks"></ul>
+    <p class="empty" id="dashTasksEmpty">Aucune tâche prioritaire. Ajoute-en dans l'onglet Actions.</p>
+  </section>
+  <section class="card">
+    <h2>⏰ Prochaines échéances</h2>
+    <ul id="dashDeadlines"></ul>
+    <p class="empty" id="dashDeadlinesEmpty">Aucune échéance proche.</p>
+  </section>
+  <section class="card">
+    <h2>🚀 Projets en cours</h2>
+    <ul id="dashProjects"></ul>
+    <p class="empty" id="dashProjectsEmpty">Aucun projet. Crée ton premier objectif dans l'onglet Projets.</p>
+  </section>
+  <section class="card">
+    <h2>🌙 Bilan du jour</h2>
+    <textarea class="note-input" id="bilanInput" rows="3" placeholder="Qu'as-tu accompli aujourd'hui ? Qu'est-ce qui compte demain ?"></textarea>
+    <button id="bilanSave" style="margin-top:10px;width:100%">Enregistrer le bilan</button>
+    <p class="empty" id="bilanMsg" style="margin-top:8px"></p>
+  </section>
+</section>
+
+<!-- ============ ACTIONS ============ -->
+<section class="view" id="view-actions" style="display:none">
+  <section class="card">
+    <h2>➕ Nouvelle action</h2>
+    <input class="action-input" id="taskInput" placeholder="Titre de l'action…" maxlength="200">
+    <div class="grid2">
+      <label>Échéance<input type="date" id="taskDue"></label>
+      <label>Priorité<select id="taskPriority"><option value="normale">Normale</option><option value="haute">Haute</option><option value="basse">Basse</option></select></label>
+      <label>Durée estimée (min)<input type="number" id="taskDuration" min="0" max="1440" placeholder="30"></label>
+      <label>Effort<select id="taskEffort"><option value="moyen">Moyen</option><option value="faible">Faible</option><option value="élevé">Élevé</option></select></label>
+      <label>Domaine<select id="taskDomain"><option>Personnel</option><option>Travail</option><option>Santé</option><option>Famille</option><option>Finances</option><option>Autre</option></select></label>
+      <label>Projet lié<select id="taskProject"><option value="">Aucun</option></select></label>
+    </div>
+    <textarea class="note-input" id="taskNotes" rows="2" placeholder="Notes (facultatif)…" maxlength="2000"></textarea>
+    <button id="taskAdd" style="margin-top:10px;width:100%">Ajouter l'action</button>
+  </section>
+  <section class="card">
+    <h2>📋 Mes actions</h2>
+    <div class="grid2">
+      <label>Statut<select id="filterStatus"><option value="">Toutes</option><option value="open">À faire</option><option value="done">Terminées</option><option value="late">En retard</option><option value="archived">Archivées</option></select></label>
+      <label>Priorité<select id="filterPriority"><option value="">Toutes</option><option value="haute">Haute</option><option value="normale">Normale</option><option value="basse">Basse</option></select></label>
+      <label>Domaine<select id="filterDomain"><option value="">Tous</option><option>Personnel</option><option>Travail</option><option>Santé</option><option>Famille</option><option>Finances</option><option>Autre</option></select></label>
+      <label>Date<select id="filterDate"><option value="">Toutes</option><option value="today">Aujourd'hui</option><option value="week">7 jours</option><option value="nodue">Sans échéance</option></select></label>
+    </div>
+    <ul id="taskList" style="margin-top:10px"></ul>
+    <p class="empty" id="taskEmpty">Aucune action pour ce filtre.</p>
+    <div class="progress"><div id="progressBar"></div></div>
+    <p class="empty" id="progressText" style="margin-top:8px"></p>
+  </section>
+  <section class="card">
+    <h2>📝 Note rapide</h2>
+    <textarea class="note-input" id="noteInput" rows="3" placeholder="Écris ta note ici… elle est gardée sur ton téléphone."></textarea>
+  </section>
+</section>
+
+<!-- ============ PROJETS ============ -->
+<section class="view" id="view-projets" style="display:none">
+  <section class="card">
+    <h2>🚀 Nouvel objectif / projet</h2>
+    <input class="action-input" id="projName" placeholder="Nom de l'objectif…" maxlength="200">
+    <div class="grid2">
+      <label>Type<select id="projType"><option value="personnel">Personnel</option><option value="professionnel">Professionnel</option></select></label>
+      <label>Horizon<select id="projHorizon"><option value="7">7 jours</option><option value="30" selected>30 jours</option><option value="90">90 jours</option><option value="">Projet libre</option></select></label>
+      <label>Date limite<input type="date" id="projDeadline"></label>
+      <label>Domaine<select id="projDomain"><option>Personnel</option><option>Travail</option><option>Santé</option><option>Famille</option><option>Finances</option><option>Autre</option></select></label>
+    </div>
+    <input class="action-input" id="projExpected" placeholder="Résultat attendu…" maxlength="300" style="margin-top:8px">
+    <button id="projAdd" style="margin-top:10px;width:100%">Créer l'objectif</button>
+    <button class="ghost" id="projPlan" style="margin-top:8px;width:100%">🧩 Créer + générer un plan d'actions automatique</button>
+  </section>
+  <section class="card">
+    <h2>🎯 Mes objectifs et projets</h2>
+    <div id="projectList"></div>
+    <p class="empty" id="projectEmpty">Aucun objectif pour le moment.</p>
+  </section>
+</section>
+
+<!-- ============ NOTES ============ -->
+<section class="view" id="view-notes" style="display:none">
+  <section class="card">
+    <h2>🗒️ Nouvelle note</h2>
+    <input class="action-input" id="noteTitle" placeholder="Titre…" maxlength="200">
+    <div class="grid2">
+      <label>Catégorie<select id="noteCategory"><option>Idées</option><option>Travail</option><option>Personnel</option><option>Santé</option><option>Finances</option><option>Autre</option></select></label>
+      <label>Projet lié<select id="noteProject"><option value="">Aucun</option></select></label>
+    </div>
+    <textarea class="note-input" id="noteBody" rows="4" placeholder="Contenu de la note…" maxlength="20000" style="margin-top:8px"></textarea>
+    <button id="noteAdd" style="margin-top:10px;width:100%">Enregistrer la note</button>
+  </section>
+  <section class="card">
+    <h2>📂 Mes notes et documents</h2>
+    <input class="action-input" id="noteSearch" placeholder="🔎 Rechercher une note…" maxlength="120">
+    <div class="row" style="margin-top:10px">
+      <button class="ghost" id="docImportBtn" style="flex:1">📄 Importer un document texte (.txt, .md)</button>
+    </div>
+    <input type="file" id="docFile" accept=".txt,.md,text/plain,text/markdown" style="display:none">
+    <p class="empty" id="docMsg" style="margin-top:8px">Formats lus localement : texte (.txt) et Markdown (.md). Les documents restent sur ton appareil.</p>
+    <div id="noteList" style="margin-top:10px"></div>
+    <p class="empty" id="noteEmpty">Aucune note pour le moment.</p>
+  </section>
+</section>
+
+<!-- ============ ASSISTANT ============ -->
+<section class="view" id="view-assistant" style="display:none">
+  <section class="card">
+    <h2>🧠 IA locale (modèle sur l'appareil)</h2>
+    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v26 · build 2026-12-11 22:46</p>
+    <p class="empty" id="aiStorage" style="margin-top:2px">Stockage : —</p>
+    <p class="empty" id="aiWebgpu" style="margin-top:2px">WebGPU : vérification…</p>
+    <div id="aiJournal" class="empty" style="margin-top:6px;white-space:pre-line;font-size:12px"></div>
+    <p class="empty">Modèle <strong>Qwen2.5-0.5B-Instruct</strong> exécuté sur ton iPhone via WebGPU (moteur WebLLM). Téléchargement unique d'environ <strong>276 Mo</strong> depuis Hugging Face, uniquement si tu l'actives. Ensuite, tout fonctionne hors ligne et <strong>aucune conversation ni donnée n'est transmise</strong>. Mémoire graphique requise : environ 945 Mo.</p>
+    <p class="empty" id="aiStatus" style="margin-top:8px">⚪ IA locale désactivée — l'assistant à règles répond.</p>
+    <div class="progress" id="aiProgressWrap" style="display:none"><div id="aiProgressBar"></div></div>
+    <div class="row" style="margin-top:10px">
+      <button id="aiToggle" style="flex:1">Activer l'IA locale</button>
+      <button id="aiCancel" class="ghost" style="flex:1;display:none">⏹️ Annuler la génération</button>
+    </div>
+    <label class="lbl" style="flex-direction:row;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="aiDataConsent" style="width:auto"> Autoriser l'IA à lire mes tâches et objectifs locaux pour répondre</label>
+    <button class="ghost" id="aiDelete" style="margin-top:10px;width:100%">🗑️ Supprimer le modèle téléchargé</button>
+    <label class="check" style="margin-top:8px"><input type="checkbox" id="aiQuality"> Mode qualité (modèle 1,5 Md, ~880 Mo)</label>
+    <button class="ghost" id="aiCopyJournal" style="margin-top:8px;width:100%">📋 Copier le journal</button>
+    <button class="ghost" id="aiDiagBtn" style="margin-top:8px;width:100%">🔍 Diagnostic WebGPU</button>
+    <div id="aiDiag" class="empty" style="margin-top:10px;display:none"></div>
+    <div id="aiSafariHelp" style="display:none;margin-top:10px">
+      <p class="empty">WebGPU n'est pas disponible dans ce contexte. Deux causes possibles : navigateur intégré à une application (WebGPU bloqué), ou iOS antérieur à la version 26 (WebGPU absent de Safari). Pour utiliser l'IA locale :</p>
+      <p class="empty" style="margin-top:6px">1. Vérifie iOS : Réglages → Général → Mise à jour logicielle (iOS 18 ou plus recommandé).<br>2. Ouvre <strong>Safari</strong> sur ton iPhone.<br>3. Va sur <strong>berry93400.github.io/TON-DON</strong> (ou touche « Copier le lien » puis colle-le dans Safari).<br>4. Partager → « Sur l'écran d'accueil », puis ouvre TON-DOT depuis son icône.<br>5. Assistant → Activer l'IA locale.<br><br>Si WebGPU reste absent : vérifie que le <strong>mode Isolement</strong> (Lockdown Mode) n'est pas activé pour ce site (il désactive WebGPU).</p>
+      <button class="ghost" id="aiCopyLink" style="margin-top:8px;width:100%">📋 Copier le lien pour Safari</button>
+    </div>
+  </section>
+  <section class="card">
+    <h2>🤖 Assistant</h2>
+    <p class="empty">Sans l'IA locale, l'assistant à règles répond (100 % local). Exemples : « ajoute tâche appeler le garage », « résumé », « programme de demain », « priorités », « tâches en retard ».</p>
+    <div id="chatLog" class="chat"></div>
+    <div class="row" style="margin-top:10px">
+      <input class="action-input" id="chatInput" placeholder="Écris ta demande en français…" maxlength="500">
+      <button id="chatSend">➤</button>
+    </div>
+    <div class="chips">
+      <button class="ghost chip" data-cmd="résumé">Résumé</button>
+      <button class="ghost chip" data-cmd="programme de demain">Demain</button>
+      <button class="ghost chip" data-cmd="priorités">Priorités</button>
+      <button class="ghost chip" data-cmd="tâches en retard">En retard</button>
+      <button class="ghost chip" data-cmd="aide">Aide</button>
+    </div>
+  </section>
+</section>
+
+<!-- ============ HISTORIQUE ============ -->
+<section class="view" id="view-historique" style="display:none">
+  <section class="card">
+    <h2>📊 Statistiques</h2>
+    <div class="stats">
+      <div><strong id="statWeek">0</strong><span>cette semaine</span></div>
+      <div><strong id="statMonth">0</strong><span>ce mois</span></div>
+      <div><strong id="statStreak">0 jour</strong><span>série active</span></div>
+      <div><strong id="statTotal">0</strong><span>total</span></div>
+    </div>
+    <div class="stats" style="margin-top:8px">
+      <div><strong id="statPending">0</strong><span>en attente</span></div>
+      <div><strong id="statPostponed">0</strong><span>reportées</span></div>
+      <div><strong id="statGoalsDone">0</strong><span>objectifs atteints</span></div>
+      <div><strong id="statTime">0 min</strong><span>temps estimé</span></div>
+    </div>
+    <p class="empty" id="statDomains" style="margin-top:10px"></p>
+  </section>
+  <section class="card">
+    <h2>📅 Calendrier</h2>
+    <div class="cal-nav">
+      <button class="ghost" id="calPrev" aria-label="mois précédent">◀</button>
+      <strong id="calTitle"></strong>
+      <button class="ghost" id="calNext" aria-label="mois suivant">▶</button>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <p class="empty" id="filterInfo" style="margin-top:8px"></p>
+  </section>
+  <section class="card">
+    <h2>🕘 Historique</h2>
+    <input class="action-input" id="searchInput" placeholder="🔎 Rechercher une ancienne tâche…" maxlength="120">
+    <ul id="historyList" style="margin-top:8px"></ul>
+    <p class="empty" id="historyEmpty"></p>
+    <button class="ghost" id="archiveToggle" style="margin-top:12px;width:100%">🗄️ Voir les archives</button>
+  </section>
+</section>
+
+<!-- ============ RÉGLAGES ============ -->
+<section class="view" id="view-reglages" style="display:none">
+  <section class="card" id="onboardingCard">
+    <h2>👋 Bienvenue — ton profil</h2>
+    <div class="grid2">
+      <label>Ton prénom<input class="action-input" id="profName" maxlength="60" placeholder="Prénom"></label>
+      <label>Temps disponible / jour (min)<input type="number" id="profMinutes" min="5" max="1440" placeholder="60"></label>
+      <label>Rappel du matin<input type="time" id="profMorning" value="08:00"></label>
+      <label>Rappel du soir<input type="time" id="profEvening" value="20:00"></label>
+      <label>Thème<select id="profTheme"><option value="dark">Sombre</option><option value="light">Clair</option></select></label>
+    </div>
+    <label class="lbl">Domaines de vie prioritaires (séparés par des virgules)<input class="action-input" id="profDomains" maxlength="300" placeholder="Travail, Santé, Famille"></label>
+    <label class="lbl">Objectif personnel principal<input class="action-input" id="profPersonal" maxlength="300"></label>
+    <label class="lbl">Objectif professionnel principal<input class="action-input" id="profPro" maxlength="300"></label>
+    <button id="profSave" style="margin-top:10px;width:100%">Enregistrer mon profil</button>
+    <p class="empty" id="profMsg" style="margin-top:8px"></p>
+  </section>
+  <section class="card">
+    <h2>🔔 Rappels</h2>
+    <p class="empty">Les rappels s'affichent dans l'application quand elle est ouverte. Sur iPhone, les notifications système d'une application web installée existent (iOS 16.4+) mais ne sont pas garanties en arrière-plan : TON-DOT ne promet donc pas de notification fiable téléphone fermé.</p>
+    <button class="ghost" id="notifBtn" style="margin-top:10px;width:100%">Activer les notifications système (facultatif)</button>
+    <p class="empty" id="notifMsg" style="margin-top:8px"></p>
+  </section>
+  <section class="card">
+    <h2>💾 Sauvegarde</h2>
+    <div class="row">
+      <button id="exportBtn" style="flex:1">⬇️ Exporter</button>
+      <button id="importBtn" class="ghost" style="flex:1">⬆️ Importer</button>
+    </div>
+    <button class="ghost" id="exportEncBtn" style="margin-top:8px;width:100%">🔐 Exporter une sauvegarde chiffrée (mot de passe)</button>
+    <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+    <p class="empty" id="backupMsg" style="margin-top:10px"></p>
+  </section>
+  <section class="card">
+    <h2>🔒 Confidentialité</h2>
+    <p class="empty">Toutes tes données restent dans le stockage local de ton navigateur, sur cet appareil. Aucun compte, aucun serveur, aucun tracker, aucun envoi. L'export chiffré utilise AES-GCM ; ton mot de passe n'est jamais stocké — si tu le perds, la sauvegarde chiffrée est irrécupérable.</p>
+  </section>
+</section>
+</main>
+
+<nav class="tabbar">
+  <button data-view="accueil" class="tab active">🏠<span>Accueil</span></button>
+  <button data-view="actions" class="tab">✅<span>Actions</span></button>
+  <button data-view="projets" class="tab">🚀<span>Projets</span></button>
+  <button data-view="notes" class="tab">🗒️<span>Notes</span></button>
+  <button data-view="assistant" class="tab">🤖<span>Assistant</span></button>
+  <button data-view="historique" class="tab">📊<span>Suivi</span></button>
+  <button data-view="reglages" class="tab">⚙️<span>Réglages</span></button>
+</nav>
+
+<footer>TON-DOT Finale + IA locale — tes données restent sur ton appareil, aucun compte, aucun coût.</footer>
+<script>
+const WORKER_CODE = "/* TON-DOT — moteur IA locale dans un Web Worker dédié.\n   Sur iOS/Safari, le téléchargement et le stockage des gros shards du modèle\n   échouent dans le thread principal (mémoire) ; un worker dispose de sa\n   propre mémoire et des accès synchrones OPFS. Aucune donnée transmise :\n   seuls les fichiers publics du modèle sont téléchargés. */\nimport * as webllm from "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/lib/index.js";\n\nconst handler = new webllm.WebWorkerMLCEngineHandler();\nself.onmessage = function (msg) { handler.onmessage(msg); };\n";
+/* TON-DOT — IA locale WebLLM (Qwen2.5-0.5B-Instruct-q4f16_1-MLC).
+   Inférence 100 % sur l'appareil (WebGPU). Aucune conversation transmise :
+   seuls les fichiers du modèle et du moteur sont téléchargés, une seule fois,
+   depuis les origines officielles listées dans la CSP. */
+window.TonDotAI = (function () {
+  const MODEL_ID = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
+  const WEBLLM_URL = "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/lib/index.js";
+  const MODEL_SIZE_MB = 276; // taille réelle mesurée sur Hugging Face (somme des fichiers)
+  const VRAM_MB = 945; // vram_required_MB de la configuration officielle WebLLM 0.2.89
+  let engine = null;
+  let status = "off"; // off | loading | ready | unavailable | error
+  let generating = false;
+  let onStatus = function () {};
+
+  function setStatus(s, detail) { status = s; onStatus(s, detail || ""); }
+  /* Journal visible des 10 dernières étapes + ligne stockage en direct. */
+  const journal = [];
+  function logStep(text) {
+    journal.push(text);
+    while (journal.length > 10) journal.shift();
+    const el = typeof document !== "undefined" && document.getElementById("aiJournal");
+    if (el) el.textContent = journal.join("\n");
+  }
+  function setStorageLine(text) {
+    const el = typeof document !== "undefined" && document.getElementById("aiStorage");
+    if (el) el.textContent = "Stockage : " + text;
+  }
+  let usedBackend = "—";
+  function setWebgpuLine(ok, f16) {
+    const el = typeof document !== "undefined" && document.getElementById("aiWebgpu");
+    if (el) el.textContent = ok ? ("WebGPU : OK · shader-f16 : " + (f16 === false ? "non" : "oui")) : "WebGPU : indisponible";
+    const help = typeof document !== "undefined" && document.getElementById("aiSafariHelp");
+    if (help) help.style.display = ok ? "none" : "block";
+  }
+  function webgpuAvailable() { return typeof navigator !== "undefined" && "gpu" in navigator; }
+
+  /* Classification du contexte de navigation (fonction pure, testable) */
+  function classifyContext(ua, standalone, displayStandalone) {
+    ua = ua || "";
+    const isIOS = /iPhone|iPad|iPod/.test(ua);
+    const isSafariUA = /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+    if (standalone || displayStandalone) return { context: "pwa", label: "Application installée (écran d'accueil)" };
+    if (isIOS && !isSafariUA) return { context: "webview", label: "Navigateur intégré à une application (WKWebView)" };
+    if (isIOS && isSafariUA) return { context: "safari", label: "Safari" };
+    return { context: "other", label: "Autre navigateur" };
+  }
+
+  async function diagnose() {
+    const ua = navigator.userAgent || "";
+    const standalone = !!navigator.standalone;
+    let displayStandalone = false;
+    try { displayStandalone = window.matchMedia("(display-mode: standalone)").matches; } catch (e) {}
+    const ctx = classifyContext(ua, standalone, displayStandalone);
+    const d = {
+      context: ctx.context, contextLabel: ctx.label,
+      userAgent: ua,
+      secureContext: !!window.isSecureContext,
+      gpuPresent: webgpuAvailable(),
+      adapterOk: false, adapterInfo: "", f16: false, reason: "",
+      deviceMemory: navigator.deviceMemory || null,
+      storageEstimate: null
+    };
+    if (navigator.storage && navigator.storage.estimate) {
+      try { const est = await navigator.storage.estimate(); d.storageEstimate = { usage: est.usage || 0, quota: est.quota || 0 }; } catch (e) {}
+      try { d.persisted = await navigator.storage.persisted(); } catch (e) { d.persisted = null; }
+      try {
+        const ad = await navigator.gpu.requestAdapter();
+        if (ad && ad.limits) d.limits = { maxBufferSize: ad.limits.maxBufferSize, maxStorageBufferBindingSize: ad.limits.maxStorageBufferBindingSize };
+      } catch (e) {}
+    }
+    const iosMatch = ua.match(/iPhone OS (\d+)_/);
+    d.iosVersion = iosMatch ? Number(iosMatch[1]) : null;
+    const verMatch = ua.match(/Version\/(\d+)\./);
+    d.safariVersion = verMatch ? Number(verMatch[1]) : null;
+    if (!d.gpuPresent) {
+      if (d.safariVersion !== null && d.safariVersion >= 26) {
+        d.reason = "navigator.gpu absent alors que ce navigateur déclare Safari " + d.safariVersion + " (iOS 26+) : cause la plus probable, le mode Isolement (Lockdown Mode), qui désactive WebGPU et plafonne aussi la version iOS déclarée. Solution ciblée, sans désactiver ta protection : Réglages → Confidentialité et sécurité → Mode Isolement → Configurer la navigation Web → exclure uniquement berry93400.github.io, puis rouvrir TON-DOT dans Safari ou depuis l'écran d'accueil.";
+      } else if (d.iosVersion !== null && d.iosVersion < 26) {
+        d.reason = "navigator.gpu absent : WebGPU n'existe sur iPhone qu'à partir d'iOS 26 (Safari 26). Ce navigateur déclare iOS " + d.iosVersion + " (un navigateur intégré peut déclarer une version inférieure à l'iOS réel). Vérifie ta version dans Réglages → Général → Informations : si iOS 26+ est installé, la cause probable est le mode Isolement (Lockdown Mode), qui désactive WebGPU — solution ciblée : Réglages → Confidentialité et sécurité → Mode Isolement → Configurer la navigation Web → exclure uniquement berry93400.github.io, puis rouvrir TON-DOT dans Safari. Sinon, mets iOS à jour. L'iPhone lui-même est compatible.";
+      } else if (d.iosVersion !== null && d.iosVersion >= 26) {
+        d.reason = "navigator.gpu absent alors qu'iOS " + d.iosVersion + " prend WebGPU en charge : cause la plus probable, le mode Isolement (Lockdown Mode), qui désactive WebGPU" + (ctx.context === "webview" ? ", aggravée par ce navigateur intégré" : "") + ". Solution ciblée, sans désactiver ta protection : Réglages → Confidentialité et sécurité → Mode Isolement → Configurer la navigation Web → exclure uniquement berry93400.github.io, puis rouvrir TON-DOT dans Safari ou depuis l'écran d'accueil.";
+      } else if (ctx.context === "webview") {
+        d.reason = "navigator.gpu absent : les navigateurs intégrés aux applications (WKWebView) n'exposent généralement pas WebGPU, même sur un iPhone compatible. Ouvre TON-DOT dans Safari ou depuis l'écran d'accueil.";
+      } else {
+        d.reason = "navigator.gpu absent : WebGPU n'est pas exposé ici. Si tu es dans le navigateur intégré d'une application, ouvre TON-DOT dans Safari ou depuis l'écran d'accueil ; sinon, vérifie qu'iOS est à jour (26 ou plus).";
+      }
+      return d;
+    }
+    try {
+      let adapter = await navigator.gpu.requestAdapter();
+      if (!adapter) adapter = await navigator.gpu.requestAdapter({ powerPreference: "low-power" });
+      if (!adapter) { d.reason = "WebGPU présent mais aucun adaptateur graphique accessible (requestAdapter a renvoyé null)."; return d; }
+      d.adapterOk = true;
+      try { d.f16 = adapter.features && adapter.features.has("shader-f16"); } catch (e) {}
+      try {
+        const info = adapter.info || {};
+        d.adapterInfo = [info.vendor, info.architecture, info.device, info.description].filter(Boolean).join(" · ");
+      } catch (e) {}
+      if (!d.f16) d.reason = "Adaptateur présent mais sans shader-f16 : le modèle q4f16 ne peut pas tourner ; la variante q4f32 sera proposée.";
+      return d;
+    } catch (e) {
+      d.reason = "Erreur WebGPU : " + (e && e.message ? e.message : e);
+      return d;
+    }
+  }
+
+  async function checkWebGPU() {
+    const d = await diagnose();
+    setWebgpuLine(!!d.adapterOk, d.f16);
+    if (!d.adapterOk) return { ok: false, reason: d.reason, diag: d };
+    return { ok: true, reason: d.reason, diag: d };
+  }
+
+  async function modelCached() {
+    try {
+      const keys = await caches.keys();
+      for (const k of keys) {
+        if (k.toLowerCase().includes("webllm")) {
+          const c = await caches.open(k);
+          const reqs = await c.keys();
+          if (reqs.some(r => r.url.includes("Qwen2.5-0.5B"))) return true;
+        }
+      }
+    } catch (e) { /* cache illisible : on considère le modèle non téléchargé */ }
+    return false;
+  }
+
+  let activeModelId = MODEL_ID;
+  let lastStage = "";
+  let lastProgressText = "";
+
+  /* Pré-vérification réseau : distingue un blocage CSP/réseau d'un échec mémoire.
+     Ne télécharge que deux petits fichiers publics du modèle (aucune donnée personnelle). */
+  async function preflight() {
+    const checks = [
+      { label: "configuration du modèle (Hugging Face)", url: "https://huggingface.co/mlc-ai/" + activeModelId + "/resolve/main/mlc-chat-config.json" },
+      { label: "bibliothèque WebGPU (GitHub)", url: "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/Qwen2-0.5B-Instruct-q4f16_1_cs1k-webgpu.wasm" }
+    ];
+    for (const c of checks) {
+      try {
+        const r = await fetch(c.url, { method: "GET", cache: "no-store" });
+        if (!r.ok) return { ok: false, detail: c.label + " : réponse HTTP " + r.status };
+        if (r.body && r.body.cancel) { try { await r.body.cancel(); } catch (e) {} }
+      } catch (e) {
+        return { ok: false, detail: c.label + " : " + (e && e.message ? e.message : e) + " (réseau, CORS ou CSP)" };
+      }
+    }
+    return { ok: true };
+  }
+
+  function explainError(e) {
+    const msg = (e && e.message) ? e.message : String(e);
+    const name = (e && e.name) ? e.name : "";
+    let hint = "";
+    if (/quota|QuotaExceeded/i.test(msg + name)) hint = " Stockage du navigateur plein : libère de l'espace ou supprime le modèle partiel (bouton « Supprimer le modèle ») puis réessaie.";
+    else if (/load failed|failed to fetch|network/i.test(msg)) hint = " Échec réseau pendant le téléchargement (276 Mo) : réessaie en Wi-Fi stable, écran allumé, sans quitter la page.";
+    else if (/memory|out of memory|allocation/i.test(msg)) hint = " Mémoire insuffisante pendant le chargement : ferme les autres onglets/applications puis réessaie.";
+    return "Étape « " + lastStage + " » — " + (name ? name + " : " : "") + msg + "." + hint + " L'assistant à règles reste actif ; touche « Réessayer » pour relancer.";
+  }
+
+  /* Téléchargement robuste du modèle : morceaux de 8 Mo (requêtes Range),
+     écriture OPFS par blocs, reprise sans retélécharger les fichiers complets,
+     3 essais par morceau avec délai croissant, vérification de taille finale.
+     Les fichiers sont ensuite servis localement par le service worker. */
+  const FILES_05 = [
+    ["mlc-chat-config.json", 2041], ["ndarray-cache.json", 102431], ["tensor-cache.json", 102431],
+    ["tokenizer_config.json", 7308], ["vocab.json", 2776833], ["merges.txt", 1671839],
+    ["tokenizer.json", 7031645],
+    ["params_shard_0.bin", 68067328], ["params_shard_1.bin", 33234176], ["params_shard_2.bin", 33505280],
+    ["params_shard_3.bin", 33053696], ["params_shard_4.bin", 33020928], ["params_shard_5.bin", 29211648],
+    ["params_shard_6.bin", 33297408], ["params_shard_7.bin", 14605824],
+    ["Qwen2-0.5B-Instruct-q4f16_1_cs1k-webgpu.wasm", 5742843]
+  ];
+  const FILES_15 = [
+    ["mlc-chat-config.json", 2043], ["ndarray-cache.json", 124489], ["tensor-cache.json", 124489],
+    ["tokenizer_config.json", 7308], ["vocab.json", 2776833], ["merges.txt", 1671839],
+    ["tokenizer.json", 7031645],
+    ["params_shard_0.bin", 116686848], ["params_shard_1.bin", 22330368]
+  ];
+  for (let i = 2; i <= 28; i++) FILES_15.push(["params_shard_" + i + ".bin", 26331136]);
+  FILES_15.push(["params_shard_29.bin", 18589696]);
+  FILES_15.push(["Qwen2-1.5B-Instruct-q4f16_1_cs1k-webgpu.wasm", 6225379]);
+  const MODELS = {
+    std: { id: MODEL_ID, files: FILES_05, dir: "tondot-model", label: "0,5 Md (~276 Mo)" },
+    quality: { id: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC", files: FILES_15, dir: "tondot-model-15", label: "1,5 Md (~880 Mo)" }
+  };
+  let modelKey = "std";
+  try { if (localStorage.getItem("tondot-quality") === "1") modelKey = "quality"; } catch (e) {}
+  function activeModel() { return MODELS[modelKey]; }
+  function fileUrl(name) {
+    if (name.endsWith(".wasm")) return "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/" + name;
+    return "https://huggingface.co/mlc-ai/" + activeModel().id + "/resolve/main/" + name;
+  }
+  /* Reprise propre après arrière-plan : le téléchargement attend le retour au premier plan. */
+  let pageHidden = false;
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", function () {
+    pageHidden = document.hidden;
+    if (!pageHidden) logStep("↩ Retour au premier plan : reprise du téléchargement si en cours");
+  });
+  async function waitVisible() { while (pageHidden) await sleep(500); }
+  const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+
+  async function downloadModelFiles(progressCb) {
+    const model = activeModel();
+    const total = model.files.reduce(function (a, f) { return a + f[1]; }, 0);
+    let done = 0, downloadedAny = false;
+    const root = await navigator.storage.getDirectory();
+    const dir = await root.getDirectoryHandle(model.dir, { create: true });
+    for (const [name, size] of model.files) {
+      const handle = await dir.getFileHandle(name, { create: true });
+      let existing = 0;
+      try { existing = (await handle.getFile()).size; } catch (e) {}
+      if (existing === size) { logStep("✓ " + name + " déjà complet (" + size + "/" + size + " octets)"); done += size; continue; }
+      setStorageLine("OPFS (tondot-model) — " + name);
+      if (existing > size) { const w = await handle.createWritable(); await w.truncate(0); await w.close(); existing = 0; }
+      let offset = existing;
+      const CHUNK = 8 * 1024 * 1024;
+      while (offset < size) {
+        await waitVisible();
+        downloadedAny = true;
+        const end = Math.min(offset + CHUNK, size) - 1;
+        let ok = false, lastErr = null;
+        for (let attempt = 1; attempt <= 3 && !ok; attempt++) {
+          try {
+            const r = await fetch(fileUrl(name), { headers: { "Range": "bytes=" + offset + "-" + end } });
+            if (!r.ok && r.status !== 206) throw new Error("HTTP " + r.status);
+            const buf = await r.arrayBuffer();
+            if (buf.byteLength === 0) throw new Error("morceau vide");
+            const w = await handle.createWritable({ keepExistingData: true });
+            await w.seek(offset); await w.write(buf); await w.close();
+            offset += buf.byteLength; ok = true;
+          } catch (e) { lastErr = e; logStep("✗ " + name + " essai " + attempt + " à " + offset + "/" + size + " octets : " + (e && e.name ? e.name + " — " : "") + (e && e.message ? e.message : e)); await sleep(1000 * attempt); }
+        }
+        if (!ok) throw new Error("Téléchargement bloqué sur " + name + " à " + Math.round(offset / 1048576) + " Mo : " + (lastErr && lastErr.message ? lastErr.message : lastErr));
+        logStep("↓ " + name + " : " + offset + "/" + size + " octets");
+        const pct = Math.round(((done + offset) / total) * 100);
+        setStatus("loading", "Téléchargement du modèle : " + name + " — " + pct + " % (stockage OPFS, correctif v22)");
+        if (progressCb) progressCb(pct, name);
+      }
+      logStep("✓ " + name + " téléchargé et vérifié (" + size + " octets)");
+      const finalSize = (await handle.getFile()).size;
+      if (finalSize !== size) {
+        const w = await handle.createWritable(); await w.truncate(0); await w.close();
+        throw new Error("Fichier incomplet après téléchargement : " + name + " (" + finalSize + "/" + size + " octets). Relance le chargement, il reprendra proprement.");
+      }
+      done += size;
+    }
+    if (!downloadedAny) logStep("✓ Chargé depuis le stockage (aucun téléchargement)");
+    return true;
+  }
+
+  async function load(progressCb) {
+    if (status === "ready" && engine) return true;
+    const gpu = await checkWebGPU();
+    if (!gpu.ok) { setStatus("unavailable", gpu.reason); return false; }
+    activeModelId = modelKey === "quality" ? MODELS.quality.id : ((gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID);
+    try {
+      lastStage = "vérification réseau";
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v26)");
+      const pf = await preflight();
+      if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
+      lastStage = "chargement du moteur WebLLM";
+      setStatus("loading", "Chargement du moteur WebLLM…");
+      const webllm = await import(WEBLLM_URL);
+      lastStage = "téléchargement du modèle par morceaux";
+      /* Safari échoue sur les gros téléchargements directs (32 à 65 Mo) :
+         on pré-télécharge chaque fichier par morceaux de 8 Mo dans OPFS,
+         puis le service worker sert ces fichiers localement au moteur. */
+      try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
+      await downloadModelFiles(progressCb);
+      lastStage = "compilation du modèle";
+      const backends = ["opfs", "indexeddb", "cache"];
+      let lastErr = null;
+      engine = null;
+      const progress = function (backend, attempt) {
+        return function (p) {
+          const pct = Math.round((p.progress || 0) * 100);
+          lastProgressText = p.text || "";
+          setStatus("loading", (p.text || "Chargement du modèle…") + " (" + pct + " %, stockage " + backend + (attempt > 1 ? ", reprise" : "") + ")");
+          if (progressCb) progressCb(pct, p.text || "");
+        };
+      };
+      /* Mode worker d'abord : mémoire dédiée + OPFS synchrone, bien plus
+         robuste sur iOS pour les shards de 32 à 65 Mo. */
+      try {
+        lastStage = "téléchargement et compilation du modèle (worker)";
+        const worker = new Worker(URL.createObjectURL(new Blob([WORKER_CODE], { type: "text/javascript" })), { type: "module" });
+        const appConfigW = Object.assign({}, webllm.prebuiltAppConfig, { cacheBackend: "opfs" });
+        engine = await webllm.CreateWebWorkerMLCEngine(worker, activeModelId, {
+          appConfig: appConfigW, initProgressCallback: progress("opfs-worker", 1)
+        }, { context_window_size: 1024 });
+        logStep("✓ Moteur démarré (worker + OPFS)");
+        usedBackend = "opfs-worker"; setStorageLine(usedBackend); setWebgpuLine(true);
+      } catch (e) { lastErr = e; engine = null; logStep("✗ Worker : " + (e && e.name ? e.name + " — " : "") + (e && e.message ? e.message : e)); }
+      for (const backend of backends) {
+        for (let attempt = 1; attempt <= 2 && !engine; attempt++) {
+          try {
+            const appConfig = Object.assign({}, webllm.prebuiltAppConfig, { cacheBackend: backend });
+            engine = await webllm.CreateMLCEngine(activeModelId, {
+              appConfig: appConfig, initProgressCallback: progress(backend, attempt)
+            }, { context_window_size: 1024 });
+          } catch (e) {
+            lastErr = e; engine = null;
+            logStep("✗ Moteur " + backend + " essai " + attempt + " : " + (e && e.name ? e.name + " — " : "") + (e && e.message ? e.message : e));
+            if (!/failed to store|load failed|failed to fetch|quota|network|opfs/i.test((e && e.message) || "")) throw e;
+          }
+        }
+        if (engine) { usedBackend = backend; break; }
+      }
+      if (!engine) throw lastErr || new Error("Chargement impossible");
+      setStorageLine(usedBackend); setWebgpuLine(true);
+      setStatus("ready", "IA locale prête — modèle sur l'appareil, aucune donnée transmise.");
+      return true;
+    } catch (e) {
+      engine = null;
+      if (modelKey === "quality") {
+        logStep("✗ Mode qualité en échec : bascule automatique sur le modèle 0,5 Md");
+        modelKey = "std";
+        try { localStorage.setItem("tondot-quality", "0"); } catch (err) {}
+        const tgl = typeof document !== "undefined" && document.getElementById("aiQuality");
+        if (tgl) tgl.checked = false;
+        return load(progressCb);
+      }
+      setStatus("error", "Échec du chargement. " + explainError(e));
+      return false;
+    }
+  }
+
+  async function unload() {
+    try { if (engine && engine.unload) await engine.unload(); } catch (e) {}
+    engine = null;
+    setStatus("off", "IA locale désactivée. L'assistant à règles répond.");
+  }
+
+  async function deleteModel() {
+    await unload();
+    let removed = 0;
+    try {
+      const keys = await caches.keys();
+      for (const k of keys) {
+        if (k.toLowerCase().includes("webllm")) { if (await caches.delete(k)) removed++; }
+      }
+    } catch (e) {}
+    try {
+      if (indexedDB && indexedDB.databases) {
+        const dbs = await indexedDB.databases();
+        for (const db of dbs) {
+          if (db && db.name && /webllm|mlc/i.test(db.name)) {
+            await new Promise(function (res) { const r = indexedDB.deleteDatabase(db.name); r.onsuccess = r.onerror = r.onblocked = function () { res(); }; });
+            removed++;
+          }
+        }
+      }
+    } catch (e) {}
+    try {
+      const root = await navigator.storage.getDirectory();
+      for (const d of ["tondot-model", "tondot-model-15", "tvmjs-opfs-store"]) {
+        try { await root.removeEntry(d, { recursive: true }); removed++; } catch (e) {}
+      }
+    } catch (e) {}
+    setStatus("off", removed ? "Modèle supprimé de l'appareil (" + removed + " stockage(s) effacé(s))." : "Aucun modèle en cache à supprimer.");
+    return removed;
+  }
+
+  function cancel() {
+    if (engine && generating) { try { engine.interruptGenerate(); } catch (e) {} }
+  }
+
+  async function generate(messages, onToken) {
+    if (!engine || status !== "ready") throw new Error("IA locale non prête");
+    generating = true;
+    let full = "";
+    try {
+      const stream = await engine.chat.completions.create({
+        messages: messages, stream: true, temperature: 0.3, top_p: 0.9, max_tokens: 200, repetition_penalty: 1.1
+      });
+      for await (const chunk of stream) {
+        const delta = (chunk.choices && chunk.choices[0] && chunk.choices[0].delta && chunk.choices[0].delta.content) || "";
+        if (delta) { full += delta; if (onToken) onToken(full); }
+      }
+      return full;
+    } finally { generating = false; }
+  }
+
+  return {
+    MODEL_ID: MODEL_ID, MODEL_SIZE_MB: MODEL_SIZE_MB, VRAM_MB: VRAM_MB, WEBLLM_URL: WEBLLM_URL,
+    getStatus: function () { return status; },
+    getBackend: function () { return usedBackend; },
+    getJournal: function () { return journal.slice(); },
+    setQuality: function (on) { modelKey = on ? "quality" : "std"; try { localStorage.setItem("tondot-quality", on ? "1" : "0"); } catch (e) {} },
+    isQuality: function () { return modelKey === "quality"; },
+    isGenerating: function () { return generating; },
+    setOnStatus: function (fn) { onStatus = fn; },
+    classifyContext: classifyContext, diagnose: diagnose,
+    getActiveModelId: function () { return activeModelId; },
+    checkWebGPU: checkWebGPU, modelCached: modelCached,
+    load: load, unload: unload, deleteModel: deleteModel,
+    cancel: cancel, generate: generate
+  };
+})();
+
+</script>
+<script>
+/* TON-DOT Finale — assistant personnel 100 % local. Aucun appel réseau applicatif. */
+const $=id=>document.getElementById(id);
+const today=new Date();
+const dayKey=today.toISOString().slice(0,10);
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+function addDays(dateStr,n){const d=new Date(dateStr+"T12:00:00");d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);}
+function fmtDate(ds){return new Date(ds+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});}
+/* ===== État et migration (V2/V3 -> Finale, sans perte) ===== */
+function defaultProfile(){return{name:"",domains:"",personal:"",pro:"",minutes:60,morning:"08:00",evening:"20:00",theme:"dark",onboarded:false};}
+function migrate(raw){
+  const s=(raw&&typeof raw==="object")?raw:{};
+  const st={
+    version:4,
+    day:typeof s.day==="string"?s.day:dayKey,
+    action:typeof s.action==="string"?s.action:"",
+    actionDone:!!s.actionDone,
+    tasks:Array.isArray(s.tasks)?s.tasks.map(t=>({
+      id:t.id||uid(),text:String(t.text||""),done:!!t.done,
+      priority:["haute","normale","basse"].includes(t.priority)?t.priority:"normale",
+      effort:["faible","moyen","élevé"].includes(t.effort)?t.effort:"moyen",
+      duration:Number.isFinite(t.duration)?t.duration:0,
+      due:typeof t.due==="string"?t.due:"",
+      domain:typeof t.domain==="string"?t.domain:"Personnel",
+      projectId:typeof t.projectId==="string"?t.projectId:"",
+      notes:typeof t.notes==="string"?t.notes:"",
+      archived:!!t.archived,postponed:Number.isFinite(t.postponed)?t.postponed:0
+    })):[],
+    note:typeof s.note==="string"?s.note:"",
+    notes:Array.isArray(s.notes)?s.notes:[],
+    projects:Array.isArray(s.projects)?s.projects:[],
+    history:Array.isArray(s.history)?s.history:[],
+    bilans:(s.bilans&&typeof s.bilans==="object")?s.bilans:{},
+    profile:Object.assign(defaultProfile(),(s.profile&&typeof s.profile==="object")?s.profile:{})
+  };
+  if(st.day!==dayKey){st.day=dayKey;st.action="";st.actionDone=false;}
+  return st;
+}
+let state=migrate(JSON.parse(localStorage.getItem("tondot")||"{}"));
+function save(){localStorage.setItem("tondot",JSON.stringify(state));}
+function applyTheme(){document.documentElement.setAttribute("data-theme",state.profile.theme==="light"?"light":"dark");}
+/* ===== Historique ===== */
+function logHistory(type,text){
+  state.history.unshift({id:uid(),date:dayKey,type:type,text:text,archived:false});
+  if(state.history.length>5000)state.history.length=5000;
+}
+function unlogHistory(type,text){
+  const i=state.history.findIndex(h=>h.date===dayKey&&h.type===type&&h.text===text&&!h.archived);
+  if(i>=0)state.history.splice(i,1);
+}
+/* ===== Statistiques (fonctions pures, testables) ===== */
+function computeStats(history,dk){
+  const now=new Date(dk+"T12:00:00");
+  const weekStart=new Date(now);weekStart.setDate(now.getDate()-((now.getDay()+6)%7));
+  const week=history.filter(h=>new Date(h.date+"T12:00:00")>=weekStart).length;
+  const month=history.filter(h=>h.date.slice(0,7)===dk.slice(0,7)).length;
+  const days=new Set(history.map(h=>h.date));
+  let streak=0;const cur=new Date(now);
+  if(!days.has(dk))cur.setDate(cur.getDate()-1);
+  while(days.has(cur.toISOString().slice(0,10))){streak++;cur.setDate(cur.getDate()-1);}
+  return{week:week,month:month,streak:streak,total:history.length};
+}
+function taskStats(tasks,dk){
+  const open=tasks.filter(t=>!t.done&&!t.archived);
+  return{
+    pending:open.length,
+    late:open.filter(t=>t.due&&t.due<dk).length,
+    postponed:tasks.reduce((a,t)=>a+(t.postponed||0),0),
+    doneToday:tasks.filter(t=>t.done).length,
+    minutesDone:tasks.filter(t=>t.done).reduce((a,t)=>a+(t.duration||0),0)
+  };
+}
+function projectProgress(p,tasks){
+  const steps=p.steps||[];
+  const linked=tasks.filter(t=>t.projectId===p.id);
+  const total=steps.length+linked.length;
+  if(!total)return 0;
+  const done=steps.filter(s=>s.done).length+linked.filter(t=>t.done).length;
+  return Math.round(done/total*100);
+}
+function planForGoal(name,horizon){
+  const h=Number(horizon)||30;
+  const base=[
+    "Clarifier le résultat attendu pour « "+name+" »",
+    "Lister les ressources et contraintes",
+    "Première petite action concrète (15 minutes)",
+    "Action principale n°1",
+    "Point d'avancement et ajustement",
+    "Action principale n°2",
+    "Vérifier le résultat et corriger",
+    "Finaliser et célébrer le résultat"
+  ];
+  if(h<=7)return base.slice(0,5);
+  if(h>=90)return base.concat(["Bilan à mi-parcours","Relancer l'élan : nouvelle étape","Bilan final et leçons"]);
+  return base;
+}
+/* ===== Navigation ===== */
+document.querySelectorAll(".tab").forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    document.querySelectorAll(".view").forEach(v=>v.style.display="none");
+    $("view-"+b.dataset.view).style.display="block";
+    window.scrollTo(0,0);
+  };
+});
+function goView(name){document.querySelector('.tab[data-view="'+name+'"]').click();}
+/* ===== Accueil ===== */
+$("date").textContent=today.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+function renderAction(){
+  $("actionText").textContent=state.action||"Pas encore d'action choisie.";
+  $("actionText").style.textDecoration=state.actionDone?"line-through":"none";
+  $("actionDone").textContent=state.actionDone?"↩️ Remettre en cours":"✅ Action terminée";
+}
+$("actionSave").onclick=()=>{const v=$("actionInput").value.trim();if(v){state.action=v;state.actionDone=false;$("actionInput").value="";save();renderAction();renderDashboard();}};
+$("actionDone").onclick=()=>{
+  state.actionDone=!state.actionDone;
+  if(state.actionDone&&state.action)logHistory("action",state.action);
+  if(!state.actionDone&&state.action)unlogHistory("action",state.action);
+  save();renderAction();renderAll();
+};
+function renderDashboard(){
+  const hour=today.getHours();
+  const hello=hour<18?"Bonjour":"Bonsoir";
+  $("greeting").textContent=hello+(state.profile.name?" "+state.profile.name:"")+" 👋";
+  const ts=taskStats(state.tasks,dayKey);
+  const cs=computeStats(state.history,dayKey);
+  const totalToday=state.tasks.filter(t=>!t.archived).length+(state.action?1:0);
+  const doneToday=state.tasks.filter(t=>t.done&&!t.archived).length+(state.actionDone?1:0);
+  $("dayProgressBar").style.width=totalToday?Math.round(doneToday/totalToday*100)+"%":"0%";
+  $("dayProgressText").textContent=totalToday?doneToday+" / "+totalToday+" accomplis aujourd'hui":"Définis ton action du jour pour commencer.";
+  $("dashStreak").textContent=cs.streak;
+  $("dashWeek").textContent=cs.week;
+  $("dashLate").textContent=ts.late;
+  $("dashGoals").textContent=state.projects.filter(p=>!p.archived).length;
+  const prio=state.tasks.filter(t=>!t.done&&!t.archived&&(t.priority==="haute"||(t.due&&t.due<=addDays(dayKey,1)))).slice(0,5);
+  const ul=$("dashTasks");ul.replaceChildren();
+  $("dashTasksEmpty").style.display=prio.length?"none":"block";
+  prio.forEach(t=>{
+    const li=document.createElement("li");
+    const s=document.createElement("span");s.className="txt";
+    s.textContent=(t.priority==="haute"?"⭐ ":"")+"• "+t.text+(t.due?" (échéance "+fmtDate(t.due)+")":"");
+    li.appendChild(s);ul.appendChild(li);
+  });
+  const dl=state.tasks.filter(t=>!t.done&&!t.archived&&t.due&&t.due>=dayKey&&t.due<=addDays(dayKey,7)).sort((a,b)=>a.due<b.due?-1:1).slice(0,5);
+  const ul2=$("dashDeadlines");ul2.replaceChildren();
+  $("dashDeadlinesEmpty").style.display=dl.length?"none":"block";
+  dl.forEach(t=>{
+    const li=document.createElement("li");
+    const s=document.createElement("span");s.className="txt";
+    s.textContent="• "+t.text+" — "+fmtDate(t.due);
+    li.appendChild(s);ul2.appendChild(li);
+  });
+  const ul3=$("dashProjects");ul3.replaceChildren();
+  const projs=state.projects.filter(p=>!p.archived).slice(0,4);
+  $("dashProjectsEmpty").style.display=projs.length?"none":"block";
+  projs.forEach(p=>{
+    const li=document.createElement("li");
+    const s=document.createElement("span");s.className="txt";
+    s.textContent="• "+p.name+" — "+projectProgress(p,state.tasks)+"%";
+    li.appendChild(s);ul3.appendChild(li);
+  });
+  $("bilanInput").value=(state.bilans[dayKey]&&state.bilans[dayKey].text)||"";
+}
+$("bilanSave").onclick=()=>{
+  state.bilans[dayKey]={text:$("bilanInput").value.trim(),at:new Date().toISOString()};
+  save();$("bilanMsg").textContent="✅ Bilan enregistré pour aujourd'hui.";
+};
+/* ===== Actions ===== */
+function fillProjectSelects(){
+  ["taskProject","noteProject"].forEach(id=>{
+    const sel=$(id);const cur=sel.value;sel.replaceChildren();
+    const o=document.createElement("option");o.value="";o.textContent="Aucun";sel.appendChild(o);
+    state.projects.filter(p=>!p.archived).forEach(p=>{
+      const op=document.createElement("option");op.value=p.id;op.textContent=p.name;sel.appendChild(op);
+    });
+    sel.value=cur;
+  });
+}
+function renderTasks(){
+  fillProjectSelects();
+  const fs=$("filterStatus").value,fp=$("filterPriority").value,fd=$("filterDomain").value,fdt=$("filterDate").value;
+  let items=state.tasks.slice();
+  if(fs==="open")items=items.filter(t=>!t.done&&!t.archived);
+  else if(fs==="done")items=items.filter(t=>t.done&&!t.archived);
+  else if(fs==="late")items=items.filter(t=>!t.done&&!t.archived&&t.due&&t.due<dayKey);
+  else if(fs==="archived")items=items.filter(t=>t.archived);
+  else items=items.filter(t=>!t.archived);
+  if(fp)items=items.filter(t=>t.priority===fp);
+  if(fd)items=items.filter(t=>t.domain===fd);
+  if(fdt==="today")items=items.filter(t=>t.due===dayKey);
+  else if(fdt==="week")items=items.filter(t=>t.due&&t.due>=dayKey&&t.due<=addDays(dayKey,7));
+  else if(fdt==="nodue")items=items.filter(t=>!t.due);
+  items.sort((a,b)=>({haute:0,normale:1,basse:2}[a.priority]-{haute:0,normale:1,basse:2}[b.priority])||((a.due||"9999")<(b.due||"9999")?-1:1));
+  const ul=$("taskList");ul.replaceChildren();
+  $("taskEmpty").style.display=items.length?"none":"block";
+  items.forEach(t=>{
+    const li=document.createElement("li");if(t.done)li.className="done";
+    const c=document.createElement("button");c.className="check";c.setAttribute("aria-label","terminer");
+    c.onclick=()=>{
+      t.done=!t.done;
+      if(t.done)logHistory("tâche",t.text);else unlogHistory("tâche",t.text);
+      save();renderAll();
+    };
+    const s=document.createElement("span");s.className="txt";
+    const meta=[];
+    if(t.priority==="haute")meta.push("⭐ haute");
+    if(t.due)meta.push("📅 "+fmtDate(t.due)+(t.due<dayKey&&!t.done?" (en retard)":""));
+    if(t.duration)meta.push("⏱️ "+t.duration+" min");
+    meta.push(t.domain);
+    if(t.postponed)meta.push("reportée ×"+t.postponed);
+    s.textContent=t.text+(meta.length?" — "+meta.join(" · "):"");
+    const post=document.createElement("button");post.className="del";post.textContent="⏭️";post.setAttribute("aria-label","reporter à demain");
+    post.onclick=()=>{t.due=addDays(dayKey,1);t.postponed=(t.postponed||0)+1;save();renderAll();};
+    const edit=document.createElement("button");edit.className="del";edit.textContent="✏️";edit.setAttribute("aria-label","modifier");
+    edit.onclick=()=>{
+      const nt=prompt("Modifier l'action :",t.text);
+      if(nt&&nt.trim()){t.text=nt.trim().slice(0,200);save();renderAll();}
+    };
+    const arch=document.createElement("button");arch.className="del";arch.textContent=t.archived?"↩️":"🗄️";arch.setAttribute("aria-label",t.archived?"restaurer":"archiver");
+    arch.onclick=()=>{t.archived=!t.archived;save();renderAll();};
+    const del=document.createElement("button");del.className="del";del.textContent="✕";del.setAttribute("aria-label","supprimer");
+    del.onclick=()=>{
+      if(!confirm("Supprimer définitivement cette action ?\n\n« "+t.text+" »"))return;
+      state.tasks=state.tasks.filter(x=>x.id!==t.id);save();renderAll();
+    };
+    li.append(c,s,post,edit,arch,del);ul.appendChild(li);
+  });
+  const done=state.tasks.filter(t=>t.done&&!t.archived).length,total=state.tasks.filter(t=>!t.archived).length;
+  $("progressBar").style.width=total?Math.round(done/total*100)+"%":"0%";
+  $("progressText").textContent=total?done+" / "+total+" actions terminées":"";
+}
+["filterStatus","filterPriority","filterDomain","filterDate"].forEach(id=>$(id).addEventListener("change",renderTasks));
+$("taskAdd").onclick=()=>{
+  const v=$("taskInput").value.trim();if(!v)return;
+  state.tasks.push({
+    id:uid(),text:v.slice(0,200),done:false,
+    priority:$("taskPriority").value,effort:$("taskEffort").value,
+    duration:Math.min(1440,Math.max(0,parseInt($("taskDuration").value||"0",10)||0)),
+    due:$("taskDue").value||"",domain:$("taskDomain").value,
+    projectId:$("taskProject").value||"",notes:$("taskNotes").value.trim().slice(0,2000),
+    archived:false,postponed:0
+  });
+  $("taskInput").value="";$("taskNotes").value="";$("taskDuration").value="";$("taskDue").value="";
+  save();renderAll();
+};
+$("taskInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("taskAdd").click();});
+$("noteInput").value=state.note||"";
+$("noteInput").addEventListener("input",e=>{state.note=e.target.value;save();});
+/* ===== Projets et objectifs ===== */
+function createProject(withPlan){
+  const name=$("projName").value.trim();if(!name)return;
+  const horizon=$("projHorizon").value;
+  const p={
+    id:uid(),name:name.slice(0,200),type:$("projType").value,
+    horizon:horizon?Number(horizon):null,
+    deadline:$("projDeadline").value||(horizon?addDays(dayKey,Number(horizon)):""),
+    domain:$("projDomain").value,
+    expected:$("projExpected").value.trim().slice(0,300),
+    steps:[],archived:false,createdAt:dayKey
+  };
+  state.projects.unshift(p);
+  if(withPlan){
+    planForGoal(p.name,p.horizon).forEach((step,i)=>{
+      state.tasks.push({id:uid(),text:step,done:false,priority:i===0?"haute":"normale",effort:"moyen",duration:30,due:addDays(dayKey,Math.min(i*2,(p.horizon||30)-1)),domain:p.domain,projectId:p.id,notes:"Étape du plan automatique pour « "+p.name+" »",archived:false,postponed:0});
+    });
+  }
+  $("projName").value="";$("projExpected").value="";$("projDeadline").value="";
+  save();renderAll();
+}
+$("projAdd").onclick=()=>createProject(false);
+$("projPlan").onclick=()=>createProject(true);
+function renderProjects(){
+  const box=$("projectList");box.replaceChildren();
+  const projs=state.projects.filter(p=>!p.archived);
+  $("projectEmpty").style.display=projs.length?"none":"block";
+  projs.forEach(p=>{
+    const div=document.createElement("div");div.className="proj";
+    const h=document.createElement("strong");h.textContent="🎯 "+p.name;
+    const meta=document.createElement("p");meta.className="empty";
+    meta.textContent=(p.type==="professionnel"?"Professionnel":"Personnel")+" · "+p.domain+(p.horizon?" · objectif "+p.horizon+" jours":"")+(p.deadline?" · limite "+fmtDate(p.deadline):"")+(p.expected?"\nRésultat attendu : "+p.expected:"");
+    const prog=projectProgress(p,state.tasks);
+    const bar=document.createElement("div");bar.className="progress";
+    const fill=document.createElement("div");fill.style.width=prog+"%";bar.appendChild(fill);
+    const pct=document.createElement("p");pct.className="empty";pct.textContent="Progression : "+prog+"%"+(prog===100?" — objectif atteint 🎉":"");
+    const stepsUl=document.createElement("ul");
+    (p.steps||[]).forEach((st,i)=>{
+      const li=document.createElement("li");if(st.done)li.className="done";
+      const c=document.createElement("button");c.className="check";
+      c.onclick=()=>{st.done=!st.done;if(st.done)logHistory("tâche","Étape : "+st.text);save();renderAll();};
+      const s=document.createElement("span");s.className="txt";s.textContent=st.text;
+      li.append(c,s);stepsUl.appendChild(li);
+    });
+    const linked=state.tasks.filter(t=>t.projectId===p.id&&!t.archived);
+    if(linked.length){
+      const lp=document.createElement("p");lp.className="empty";
+      lp.textContent="Actions liées : "+linked.filter(t=>t.done).length+" / "+linked.length+" terminées (onglet Actions).";
+      div.append(h,meta,bar,pct,stepsUl,lp);
+    }else div.append(h,meta,bar,pct,stepsUl);
+    const row=document.createElement("div");row.className="row";row.style.marginTop="8px";
+    const stepIn=document.createElement("input");stepIn.className="action-input";stepIn.placeholder="Nouvelle étape…";stepIn.maxLength=200;
+    const stepBtn=document.createElement("button");stepBtn.textContent="+ Étape";
+    stepBtn.onclick=()=>{const v=stepIn.value.trim();if(v){p.steps=p.steps||[];p.steps.push({text:v.slice(0,200),done:false});save();renderAll();}};
+    row.append(stepIn,stepBtn);div.appendChild(row);
+    const actions=document.createElement("div");actions.className="row";actions.style.marginTop="8px";
+    const arch=document.createElement("button");arch.className="ghost";arch.textContent="🗄️ Archiver";arch.style.flex="1";
+    arch.onclick=()=>{p.archived=true;save();renderAll();};
+    const del=document.createElement("button");del.className="ghost";del.textContent="✕ Supprimer";del.style.flex="1";
+    del.onclick=()=>{if(!confirm("Supprimer définitivement ce projet ?\n\n« "+p.name+" »"))return;state.projects=state.projects.filter(x=>x.id!==p.id);save();renderAll();};
+    actions.append(arch,del);div.appendChild(actions);
+    box.appendChild(div);
+  });
+}
+/* ===== Notes et documents ===== */
+$("noteAdd").onclick=()=>{
+  const title=$("noteTitle").value.trim();const body=$("noteBody").value.trim();
+  if(!title&&!body)return;
+  state.notes.unshift({id:uid(),title:(title||"Sans titre").slice(0,200),body:body.slice(0,20000),category:$("noteCategory").value,projectId:$("noteProject").value||"",updatedAt:new Date().toISOString()});
+  $("noteTitle").value="";$("noteBody").value="";
+  save();renderNotes();
+};
+$("docImportBtn").onclick=()=>$("docFile").click();
+$("docFile").addEventListener("change",e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  if(f.size>524288){$("docMsg").textContent="⛔ Document refusé : 512 Ko maximum pour rester dans le stockage local.";return;}
+  f.text().then(txt=>{
+    state.notes.unshift({id:uid(),title:f.name.slice(0,200),body:txt.slice(0,20000),category:"Autre",projectId:"",updatedAt:new Date().toISOString()});
+    save();renderNotes();
+    $("docMsg").textContent="✅ Document importé localement : "+f.name+" (lu sur ton appareil, jamais envoyé).";
+  }).catch(()=>{$("docMsg").textContent="⛔ Impossible de lire ce document.";});
+});
+function renderNotes(){
+  const q=$("noteSearch").value.trim().toLowerCase();
+  const box=$("noteList");box.replaceChildren();
+  let items=state.notes.slice();
+  if(q)items=items.filter(n=>(n.title+" "+n.body).toLowerCase().includes(q));
+  $("noteEmpty").style.display=items.length?"none":"block";
+  items.forEach(n=>{
+    const div=document.createElement("div");div.className="proj";
+    const h=document.createElement("strong");h.textContent="🗒️ "+n.title;
+    const meta=document.createElement("p");meta.className="empty";
+    const proj=state.projects.find(p=>p.id===n.projectId);
+    meta.textContent=n.category+" · "+new Date(n.updatedAt).toLocaleDateString("fr-FR")+(proj?" · projet : "+proj.name:"");
+    const body=document.createElement("p");body.className="note-body";body.textContent=n.body;
+    const del=document.createElement("button");del.className="ghost";del.textContent="✕ Supprimer";del.style.marginTop="8px";
+    del.onclick=()=>{if(!confirm("Supprimer cette note ?\n\n« "+n.title+" »"))return;state.notes=state.notes.filter(x=>x.id!==n.id);save();renderNotes();};
+    div.append(h,meta,body,del);box.appendChild(div);
+  });
+}
+$("noteSearch").addEventListener("input",renderNotes);
+/* ===== Assistant local (règles, aucune donnée transmise) ===== */
+function assistantReply(raw){
+  const msg=raw.toLowerCase();
+  const open=state.tasks.filter(t=>!t.done&&!t.archived);
+  const late=open.filter(t=>t.due&&t.due<dayKey);
+  const cs=computeStats(state.history,dayKey);
+  let m;
+  if(/^(slt|salut|bonjour|bonsoir|hello|coucou|yo|hey)\b/.test(msg.trim())){
+    return "Salut "+(state.profile&&state.profile.name?state.profile.name:"")+" ! Je peux t'aider avec tes tâches : dis « résumé », « priorités », « programme de demain », ou pose-moi une question libre si l'IA locale est activée.";
+  }
+  if(msg.includes("aide")){
+    return "Je peux : ajouter une tâche (« ajoute tâche appeler le garage »), terminer (« termine courses »), résumer (« résumé »), préparer demain (« programme de demain »), prioriser (« priorités »), repérer les retards (« tâches en retard »), décomposer un objectif (« décompose objectif lancer mon activité »), compter (« combien de tâches ») et chercher (« recherche sport »). Tout reste sur ton appareil.";
+  }
+  if((m=msg.match(/(?:ajoute|ajouter|crée|cree|nouvelle tâche|nouvelle tache)\s+(?:tâche\s+|tache\s+)?(.+)/))){
+    const text=m[1].trim().slice(0,200);
+    state.tasks.push({id:uid(),text:text,done:false,priority:"normale",effort:"moyen",duration:0,due:"",domain:"Personnel",projectId:"",notes:"",archived:false,postponed:0});
+    save();renderAll();
+    return "✅ Tâche ajoutée : « "+text+" ». Tu peux préciser échéance et priorité dans l'onglet Actions.";
+  }
+  if((m=msg.match(/(?:termine|terminer|fini|fait)\s+(.+)/))){
+    const q=m[1].trim();
+    const t=open.find(x=>x.text.toLowerCase().includes(q));
+    if(!t)return "Je n'ai pas trouvé de tâche ouverte contenant « "+q+" ».";
+    t.done=true;logHistory("tâche",t.text);save();renderAll();
+    return "✅ « "+t.text+" » marquée terminée et ajoutée à ton historique.";
+  }
+  if(msg.includes("résumé")||msg.includes("resume")||msg.includes("bilan")){
+    const doneToday=state.history.filter(h=>h.date===dayKey).length;
+    return "📋 Résumé : "+doneToday+" accomplissement(s) aujourd'hui, "+open.length+" tâche(s) ouverte(s), "+late.length+" en retard. Série active : "+cs.streak+" jour(s). Cette semaine : "+cs.week+", ce mois : "+cs.month+". Action du jour : "+(state.action?(state.actionDone?"✅ ":"⏳ ")+state.action:"non définie")+".";
+  }
+  if(msg.includes("demain")||msg.includes("programme")){
+    const tomorrow=addDays(dayKey,1);
+    const due=open.filter(t=>t.due===tomorrow);
+    const prio=open.filter(t=>t.priority==="haute").slice(0,3);
+    const mins=state.profile.minutes||60;
+    let out="🌅 Programme de demain ("+fmtDate(tomorrow)+"), budget "+mins+" min :\n";
+    if(late.length)out+="• D'abord les retards : "+late.slice(0,3).map(t=>t.text).join(", ")+".\n";
+    if(due.length)out+="• Échéances demain : "+due.map(t=>t.text).join(", ")+".\n";
+    if(prio.length)out+="• Priorités hautes : "+prio.map(t=>t.text).join(", ")+".\n";
+    if(!late.length&&!due.length&&!prio.length)out+="• Rien d'urgent : choisis une action principale et une petite tâche facile pour démarrer.\n";
+    out+="• Termine par ton bilan du soir dans l'Accueil.";
+    return out;
+  }
+  if(msg.includes("priorité")||msg.includes("priorite")||msg.includes("prioriser")||msg.includes("réorganise")||msg.includes("reorganise")){
+    const sorted=open.slice().sort((a,b)=>({haute:0,normale:1,basse:2}[a.priority]-{haute:0,normale:1,basse:2}[b.priority])||((a.due||"9999")<(b.due||"9999")?-1:1)).slice(0,5);
+    if(!sorted.length)return "Aucune tâche ouverte à prioriser. Tout est fait 🎉";
+    return "⭐ Ordre conseillé :\n"+sorted.map((t,i)=>(i+1)+". "+t.text+(t.due?" (échéance "+fmtDate(t.due)+")":"")+" — priorité "+t.priority+(t.duration?", "+t.duration+" min":"")).join("\n");
+  }
+  if(msg.includes("retard")||msg.includes("oubli")){
+    if(!late.length)return "✅ Aucune tâche en retard. Beau travail.";
+    return "⏰ "+late.length+" tâche(s) en retard :\n"+late.map(t=>"• "+t.text+" (échéance "+fmtDate(t.due)+")").join("\n")+"\nTu peux les reporter avec ⏭️ dans l'onglet Actions.";
+  }
+  if((m=msg.match(/(?:décompose|decompose|plan pour|objectif)\s+(.+)/))){
+    const name=m[1].trim().slice(0,120);
+    const steps=planForGoal(name,30);
+    return "🧩 Plan proposé pour « "+name+" » :\n"+steps.map((s,i)=>(i+1)+". "+s).join("\n")+"\nDis « crée l'objectif » dans l'onglet Projets (bouton plan automatique) pour transformer ces étapes en tâches datées.";
+  }
+  if(msg.includes("combien")){
+    return "Tu as "+open.length+" tâche(s) ouverte(s), "+state.tasks.filter(t=>t.done).length+" terminée(s), "+state.projects.filter(p=>!p.archived).length+" objectif(s) actif(s) et "+state.notes.length+" note(s).";
+  }
+  if((m=msg.match(/recherche\s+(.+)/))){
+    const q=m[1].trim();
+    const hits=state.history.filter(h=>h.text.toLowerCase().includes(q));
+    const nhits=state.notes.filter(n=>(n.title+" "+n.body).toLowerCase().includes(q));
+    return "🔎 « "+q+" » : "+hits.length+" entrée(s) d'historique"+(hits.length?" ("+hits.slice(0,3).map(h=>h.text+" le "+fmtDate(h.date)).join(" ; ")+")":"")+", "+nhits.length+" note(s).";
+  }
+  if(msg.includes("bonjour")||msg.includes("salut")){
+    return "Bonjour"+(state.profile.name?" "+state.profile.name:"")+" 👋 Ton action du jour : "+(state.action||"pas encore définie")+". Dis « résumé » pour le point complet.";
+  }
+  return "Je n'ai pas compris cette demande. Essaie « aide » pour voir ce que je sais faire (ajouter, terminer, résumé, demain, priorités, retards, décomposer, recherche).";
+}
+function chatAdd(who,text){
+  const log=$("chatLog");
+  const div=document.createElement("div");div.className="msg "+who;
+  div.textContent=text;log.appendChild(div);log.scrollTop=log.scrollHeight;
+  return div;
+}
+/* ===== IA locale WebLLM : activation, contexte consenti, actions confirmées ===== */
+let aiHistory=[];
+function aiStatusUI(s,detail){
+  const icons={off:"⚪",loading:"🟡",ready:"🟢",unavailable:"🔴",error:"🔴"};
+  $("aiStatus").textContent=(icons[s]||"⚪")+" "+(detail||s);
+  $("aiToggle").textContent=(s==="ready"||s==="loading")?"Désactiver l'IA locale":(s==="error"?"Réessayer le chargement":"Activer l'IA locale");
+  $("aiProgressWrap").style.display=s==="loading"?"block":"none";
+  if(s==="ready"||s==="loading")$("aiSafariHelp").style.display="none";
+  $("aiCancel").style.display=TonDotAI.isGenerating()?"block":"none";
+}
+if(window.TonDotAI){TonDotAI.setOnStatus(aiStatusUI);TonDotAI.checkWebGPU().catch(()=>{});if(TonDotAI.isQuality())$("aiQuality").checked=true;}
+$("aiQuality").onchange=async()=>{
+  const on=$("aiQuality").checked;
+  if(on&&!confirm("Mode qualité : télécharger le modèle 1,5 Md (environ 880 Mo) ?\n\nUtilise le Wi-Fi. La mémoire graphique requise est élevée (environ 2,7 Go) : si le chargement échoue, retour automatique au modèle 0,5 Md.")){$("aiQuality").checked=false;return;}
+  TonDotAI.setQuality(on);
+  if(TonDotAI.getStatus()==="ready"||TonDotAI.getStatus()==="loading")await TonDotAI.unload();
+  chatAdd("bot",on?"Mode qualité activé : le prochain chargement utilisera le modèle 1,5 Md.":"Mode qualité désactivé : modèle 0,5 Md.");
+};
+$("aiCopyJournal").onclick=async()=>{
+  const txt=($("aiVersion").textContent+"\n"+$("aiStorage").textContent+"\n"+$("aiWebgpu").textContent+"\n"+TonDotAI.getJournal().join("\n"));
+  try{await navigator.clipboard.writeText(txt);$("aiCopyJournal").textContent="✅ Journal copié";}catch(e){$("aiCopyJournal").textContent="Copie impossible dans ce navigateur";}
+  setTimeout(()=>$("aiCopyJournal").textContent="📋 Copier le journal",2000);
+};
+$("aiToggle").onclick=async()=>{
+  if(!window.TonDotAI){$("aiStatus").textContent="🔴 Module IA introuvable. L'assistant à règles reste actif.";return;}
+  const s=TonDotAI.getStatus();
+  if(s==="ready"||s==="loading"){await TonDotAI.unload();return;}
+  const cached=await TonDotAI.modelCached();
+  const gpu=await TonDotAI.checkWebGPU();
+  if(!gpu.ok){$("aiStatus").textContent="🔴 IA indisponible : "+gpu.reason+" L'assistant à règles reste actif.";runDiagnostic();return;}
+  const mem=navigator.deviceMemory?(" Mémoire détectée : environ "+navigator.deviceMemory+" Go."):"";
+  const ok=confirm(cached?"Le modèle est déjà sur l'appareil : le charger maintenant ? (aucun téléchargement)":"Télécharger le modèle "+(TonDotAI.isQuality()?"Qwen2.5-1.5B (environ 880 Mo)":"Qwen2.5-0.5B (environ 276 Mo)")+" depuis Hugging Face ?\n\nSeuls les fichiers du modèle sont téléchargés : aucune donnée personnelle n'est envoyée."+mem+"\n\nConseil : utilise le Wi-Fi.");
+  if(!ok)return;
+  const loaded=await TonDotAI.load((pct)=>{$("aiProgressBar").style.width=pct+"%";});
+  if(loaded)chatAdd("bot","🧠 IA locale prête. Je réponds maintenant avec le modèle sur ton appareil — rien ne sort du téléphone. Active la case « lire mes tâches » si tu veux des réponses basées sur tes données.");
+};
+$("aiCancel").onclick=()=>{TonDotAI.cancel();};
+async function runDiagnostic(){
+  const box=$("aiDiag");box.style.display="block";box.textContent="Diagnostic en cours…";
+  const d=await TonDotAI.diagnose();
+  const lines=[
+    "Contexte : "+d.contextLabel,
+    "Contexte sécurisé (HTTPS) : "+(d.secureContext?"oui":"non"),
+    "navigator.gpu : "+(d.gpuPresent?"présent":"absent"),
+    "Adaptateur graphique : "+(d.adapterOk?"accessible":"inaccessible")+(d.adapterInfo?" ("+d.adapterInfo+")":""),
+    "shader-f16 : "+(d.f16?"oui":"non"),
+    "Mémoire appareil (deviceMemory) : "+(d.deviceMemory?("environ "+d.deviceMemory+" Go"):"non exposée par ce navigateur"),
+    "Stockage du site : "+(d.storageEstimate?("utilisé "+Math.round(d.storageEstimate.usage/1048576)+" Mo / quota "+Math.round(d.storageEstimate.quota/1048576)+" Mo"):"non mesurable"),
+    "Stockage persistant : "+(d.persisted===null?"non mesurable":(d.persisted?"oui":"non")),
+    "Limites GPU : "+(d.limits?("maxBufferSize "+Math.round(d.limits.maxBufferSize/1048576)+" Mo · maxStorageBufferBindingSize "+Math.round(d.limits.maxStorageBufferBindingSize/1048576)+" Mo"):"non exposées"),
+    "Backend de stockage : "+TonDotAI.getBackend(),
+    "Modèle : "+TonDotAI.getActiveModelId(),
+    ($("aiVersion")?$("aiVersion").textContent:""),
+    "Version iOS déclarée : "+(d.iosVersion?("iOS "+d.iosVersion):"non détectée")+" (iOS 18 ou plus recommandé)",
+    "Navigateur : "+d.userAgent
+  ];
+  if(d.reason)lines.push("Conclusion : "+d.reason);
+  else lines.push("Conclusion : WebGPU prêt pour le modèle "+(d.f16?"q4f16":"q4f32")+".");
+  box.replaceChildren();
+  lines.forEach(l=>{const p=document.createElement("p");p.textContent=l;p.style.marginTop="4px";box.appendChild(p);});
+  $("aiSafariHelp").style.display=(!d.gpuPresent||!d.adapterOk)?"block":"none";
+  return d;
+}
+$("aiDiagBtn").onclick=runDiagnostic;
+$("aiCopyLink").onclick=async()=>{
+  try{await navigator.clipboard.writeText("https://berry93400.github.io/TON-DON/");$("aiStatus").textContent="📋 Lien copié : colle-le dans Safari.";}
+  catch(e){$("aiStatus").textContent="Copie impossible ici : tape berry93400.github.io/TON-DON dans Safari.";}
+};
+$("aiDelete").onclick=async()=>{
+  if(!confirm("Supprimer le modèle téléchargé de cet appareil ?\n\nIl faudra le retélécharger (276 Mo) pour réactiver l'IA."))return;
+  await TonDotAI.deleteModel();
+};
+function aiContext(){
+  if(!$("aiDataConsent").checked)return "";
+  const open=state.tasks.filter(t=>!t.done&&!t.archived);
+  const late=open.filter(t=>t.due&&t.due<dayKey);
+  const cs=computeStats(state.history,dayKey);
+  let ctx="\n\nDonnées locales de l'utilisateur (à utiliser pour répondre) :";
+  ctx+="\n- Action du jour : "+(state.action||"non définie")+(state.actionDone?" (terminée)":"");
+  ctx+="\n- Tâches ("+Math.min(open.length,10)+" max) : "+open.slice(0,10).map(t=>t.text+(t.due?" [échéance "+t.due+"]":"")+" [statut : ouverte]").join(" ; ");
+  ctx+="\n- Tâches en retard : "+late.length;
+  ctx+="\n- Objectifs actifs : "+state.projects.filter(p=>!p.archived).map(p=>p.name+" ("+projectProgress(p,state.tasks)+"%)").join(" ; ");
+  ctx+="\n- Accomplissements aujourd'hui : "+state.history.filter(h=>h.date===dayKey).map(h=>h.text).join(" ; ");
+  ctx+="\n- Série de jours actifs : "+cs.streak+", cette semaine : "+cs.week+", ce mois : "+cs.month;
+  ctx+="\n- Temps disponible par jour : "+(state.profile.minutes||60)+" minutes";
+  return ctx;
+}
+function proposeActionsFromAI(text,anchor){
+  const lines=text.split("\n").map(l=>l.trim()).filter(l=>/^([-*•]|\d+[.)])\s+/.test(l)).map(l=>l.replace(/^([-*•]|\d+[.)])\s+/,"").slice(0,200)).filter(Boolean);
+  if(!lines.length)return;
+  const btn=document.createElement("button");
+  btn.className="ghost";btn.style.marginTop="8px";btn.style.width="100%";
+  btn.textContent="➕ Créer ces "+lines.length+" tâche(s) proposée(s) (confirmation demandée)";
+  btn.onclick=()=>{
+    if(!confirm("Créer ces tâches dans TON-DOT ?\n\n"+lines.map((l,i)=>(i+1)+". "+l).join("\n")))return;
+    lines.forEach(l=>state.tasks.push({id:uid(),text:l,done:false,priority:"normale",effort:"moyen",duration:0,due:"",domain:"Personnel",projectId:"",notes:"Proposée par l'IA locale, confirmée par l'utilisateur",archived:false,postponed:0}));
+    save();renderAll();btn.remove();
+    chatAdd("bot","✅ "+lines.length+" tâche(s) créée(s) après ta confirmation.");
+  };
+  anchor.after(btn);
+}
+async function chatSendAI(v){
+  const sys="Tu es l'assistant de TON-DOT. Réponds toujours en français, en 1 à 3 phrases courtes et simples. N'invente jamais d'informations. Si le message est une salutation, salue brièvement et propose ton aide pour les tâches. Utilise uniquement les tâches fournies si elles sont données. Si tu ne sais pas, dis-le."+aiContext();
+  aiHistory.push({role:"user",content:v});
+  const bubble=chatAdd("bot","…");
+  $("aiCancel").style.display="block";
+  try{
+    const reply=await TonDotAI.generate([{role:"system",content:sys}].concat(aiHistory.slice(-6)),(partial)=>{
+      bubble.textContent=partial;$("chatLog").scrollTop=$("chatLog").scrollHeight;
+    });
+    /* Filtre qualité : réponse vide, répétitive ou non française → assistant à règles. */
+    const clean=(reply||"").trim();
+    const words=clean.toLowerCase().split(/\s+/).filter(Boolean);
+    const frWords=words.filter(w=>/^(je|tu|il|elle|nous|vous|les|des|une|un|le|la|et|est|pour|avec|dans|sur|pas|que|qui|ton|tes|ta|mes|à|de|du|en|au|aux|ce|cette|sont|peut|veux|fais|dis|merci|salut|bonjour)$/.test(w)).length;
+    const linesRep=clean.split("\n").filter(Boolean);
+    const repetitive=linesRep.length>1&&new Set(linesRep).size===1;
+    if(!clean||repetitive||(words.length>6&&frWords/words.length<0.08)){
+      bubble.textContent=assistantReply(v);
+      aiHistory.push({role:"assistant",content:bubble.textContent});
+      return;
+    }
+    bubble.textContent=clean;
+    aiHistory.push({role:"assistant",content:clean});
+    proposeActionsFromAI(reply,bubble);
+  }catch(e){
+    bubble.textContent="⚠️ L'IA locale a échoué ("+(e&&e.message?e.message:e)+"). Je réponds avec l'assistant à règles :\n"+assistantReply(v);
+  }finally{$("aiCancel").style.display="none";}
+}
+function chatSend(){
+  const v=$("chatInput").value.trim();if(!v)return;
+  $("chatInput").value="";
+  chatAdd("user",v);
+  /* Salutations et commandes simples : assistant à règles en priorité.
+     Le modèle ne traite que les questions libres. */
+  const low=v.toLowerCase();
+  const simple=/^(slt|salut|bonjour|bonsoir|hello|coucou|yo|hey)\b/.test(low)||/(résumé|resume|bilan|demain|programme|priorités|priorites|en retard|retards|aide|ajoute|ajouter|termine|terminer|combien|recherche|décompose|decompose)/.test(low);
+  if(!simple&&window.TonDotAI&&TonDotAI.getStatus()==="ready"){chatSendAI(v);}
+  else chatAdd("bot",assistantReply(v));
+}
+$("chatSend").onclick=chatSend;
+$("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")chatSend();});
+document.querySelectorAll(".chip").forEach(c=>{c.onclick=()=>{$("chatInput").value=c.dataset.cmd;chatSend();};});
+/* ===== Historique, calendrier, statistiques ===== */
+let calCursor=new Date(today.getFullYear(),today.getMonth(),1);
+let selectedDay=null;
+let showArchived=false;
+function activeDays(){return new Set(state.history.map(h=>h.date));}
+function renderStats(){
+  const s=computeStats(state.history,dayKey);
+  const ts=taskStats(state.tasks,dayKey);
+  $("statWeek").textContent=s.week;
+  $("statMonth").textContent=s.month;
+  $("statStreak").textContent=s.streak+(s.streak>1?" jours":" jour");
+  $("statTotal").textContent=s.total;
+  $("statPending").textContent=ts.pending;
+  $("statPostponed").textContent=ts.postponed;
+  $("statGoalsDone").textContent=state.projects.filter(p=>projectProgress(p,state.tasks)===100).length;
+  $("statTime").textContent=ts.minutesDone>=60?Math.round(ts.minutesDone/6)/10+" h":ts.minutesDone+" min";
+  const byDomain={};
+  state.tasks.filter(t=>t.done).forEach(t=>{byDomain[t.domain]=(byDomain[t.domain]||0)+1;});
+  const parts=Object.keys(byDomain).map(d=>d+" : "+byDomain[d]);
+  $("statDomains").textContent=parts.length?("Actions terminées par domaine — "+parts.join(" · ")):"";
+}
+function renderCalendar(){
+  const y=calCursor.getFullYear(),m=calCursor.getMonth();
+  $("calTitle").textContent=calCursor.toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
+  const grid=$("calGrid");grid.replaceChildren();
+  ["L","M","M","J","V","S","D"].forEach(d=>{const s=document.createElement("span");s.className="cal-head";s.textContent=d;grid.appendChild(s);});
+  const first=new Date(y,m,1);const offset=(first.getDay()+6)%7;
+  const daysInMonth=new Date(y,m+1,0).getDate();
+  const active=activeDays();
+  for(let i=0;i<offset;i++){const s=document.createElement("span");grid.appendChild(s);}
+  for(let d=1;d<=daysInMonth;d++){
+    const ds=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+    const b=document.createElement("button");b.className="cal-day";b.textContent=d;
+    if(active.has(ds))b.classList.add("active");
+    if(ds===dayKey)b.classList.add("today");
+    if(ds===selectedDay)b.classList.add("selected");
+    b.onclick=()=>{selectedDay=(selectedDay===ds?null:ds);renderAll();};
+    grid.appendChild(b);
+  }
+}
+$("calPrev").onclick=()=>{calCursor.setMonth(calCursor.getMonth()-1);renderCalendar();};
+$("calNext").onclick=()=>{calCursor.setMonth(calCursor.getMonth()+1);renderCalendar();};
+function renderHistory(){
+  const q=$("searchInput").value.trim().toLowerCase();
+  const list=$("historyList");list.replaceChildren();
+  let items=state.history.filter(h=>showArchived?h.archived:!h.archived);
+  if(selectedDay)items=items.filter(h=>h.date===selectedDay);
+  if(q)items=items.filter(h=>h.text.toLowerCase().includes(q));
+  $("historyEmpty").style.display=items.length?"none":"block";
+  $("historyEmpty").textContent=showArchived?"Aucune entrée archivée.":"Aucune entrée pour le moment. Termine une action ou une tâche pour commencer ton historique.";
+  $("filterInfo").textContent=selectedDay?("Jour sélectionné : "+fmtDate(selectedDay)+" — touche le jour à nouveau pour tout afficher."):"";
+  let lastDate="";
+  items.forEach(h=>{
+    if(h.date!==lastDate){
+      lastDate=h.date;
+      const hd=document.createElement("p");hd.className="hist-day";
+      hd.textContent=fmtDate(h.date);
+      list.appendChild(hd);
+    }
+    const li=document.createElement("li");
+    const s=document.createElement("span");s.className="txt";
+    s.textContent=(h.type==="action"?"🎯 ":"✅ ")+h.text;
+    const arch=document.createElement("button");arch.className="del";arch.textContent=h.archived?"↩️":"🗄️";
+    arch.setAttribute("aria-label",h.archived?"restaurer":"archiver");
+    arch.onclick=()=>{h.archived=!h.archived;save();renderAll();};
+    const del=document.createElement("button");del.className="del";del.textContent="✕";del.setAttribute("aria-label","supprimer");
+    del.onclick=()=>{
+      if(!confirm("Supprimer définitivement cette entrée ?\n\n« "+h.text+" »"))return;
+      state.history=state.history.filter(x=>x.id!==h.id);save();renderAll();
+    };
+    li.append(s,arch,del);list.appendChild(li);
+  });
+}
+$("searchInput").addEventListener("input",renderHistory);
+$("archiveToggle").onclick=()=>{
+  showArchived=!showArchived;
+  $("archiveToggle").textContent=showArchived?"📋 Voir l'historique actif":"🗄️ Voir les archives";
+  renderHistory();
+};
+/* ===== Profil et rappels ===== */
+function renderProfile(){
+  $("profName").value=state.profile.name||"";
+  $("profMinutes").value=state.profile.minutes||60;
+  $("profMorning").value=state.profile.morning||"08:00";
+  $("profEvening").value=state.profile.evening||"20:00";
+  $("profTheme").value=state.profile.theme||"dark";
+  $("profDomains").value=state.profile.domains||"";
+  $("profPersonal").value=state.profile.personal||"";
+  $("profPro").value=state.profile.pro||"";
+}
+$("profSave").onclick=()=>{
+  state.profile={
+    name:$("profName").value.trim().slice(0,60),
+    minutes:Math.min(1440,Math.max(5,parseInt($("profMinutes").value||"60",10)||60)),
+    morning:$("profMorning").value||"08:00",evening:$("profEvening").value||"20:00",
+    theme:$("profTheme").value,
+    domains:$("profDomains").value.trim().slice(0,300),
+    personal:$("profPersonal").value.trim().slice(0,300),
+    pro:$("profPro").value.trim().slice(0,300),
+    onboarded:true
+  };
+  save();applyTheme();renderDashboard();
+  $("profMsg").textContent="✅ Profil enregistré sur ton appareil.";
+};
+function checkReminders(){
+  const now=new Date();
+  const hhmm=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
+  const banner=$("reminderBanner");
+  const msgs=[];
+  if(hhmm>=state.profile.morning&&hhmm<state.profile.evening&&!state.action)msgs.push("🌅 Rappel du matin : définis ton action principale du jour.");
+  const late=state.tasks.filter(t=>!t.done&&!t.archived&&t.due&&t.due<dayKey).length;
+  if(late)msgs.push("⏰ "+late+" tâche(s) en retard à traiter.");
+  const dueToday=state.tasks.filter(t=>!t.done&&!t.archived&&t.due===dayKey).length;
+  if(dueToday)msgs.push("📅 "+dueToday+" échéance(s) aujourd'hui.");
+  if(hhmm>=state.profile.evening&&!(state.bilans[dayKey]&&state.bilans[dayKey].text))msgs.push("🌙 Rappel du soir : fais ton bilan du jour et prépare demain.");
+  if(msgs.length){banner.style.display="block";banner.textContent=msgs.join(" ");}
+  else banner.style.display="none";
+}
+$("notifBtn").onclick=()=>{
+  if(!("Notification" in window)){$("notifMsg").textContent="Notifications système non disponibles dans ce navigateur. Les rappels dans l'application restent actifs.";return;}
+  Notification.requestPermission().then(p=>{
+    $("notifMsg").textContent=p==="granted"?"✅ Notifications autorisées. Elles peuvent apparaître quand l'application est ouverte ou installée ; iOS ne garantit pas les rappels application fermée.":"Notifications refusées ou non accordées. Les rappels dans l'application restent actifs.";
+  });
+};
+/* ===== Sauvegarde (V4, compatible V2/V3, chiffrement facultatif) ===== */
+function validHistory(h){
+  if(h===undefined)return true;
+  if(!Array.isArray(h)||h.length>5000)return false;
+  return h.every(e=>e&&typeof e.id==="string"&&typeof e.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(e.date)&&(e.type==="action"||e.type==="tâche")&&typeof e.text==="string"&&e.text.length<=500&&typeof e.archived==="boolean");
+}
+function validBackup(d){
+  if(!d||typeof d!=="object"||Array.isArray(d))return false;
+  if(d.app!=="TON-DOT")return false;
+  if(typeof d.action!=="string"||d.action.length>500)return false;
+  if(typeof d.note!=="string"||d.note.length>20000)return false;
+  if(!Array.isArray(d.tasks)||d.tasks.length>500)return false;
+  if(!d.tasks.every(t=>t&&typeof t.text==="string"&&t.text.length<=500&&typeof t.done==="boolean"))return false;
+  if(!validHistory(d.history))return false;
+  if(d.notes!==undefined&&(!Array.isArray(d.notes)||d.notes.length>1000))return false;
+  if(d.projects!==undefined&&(!Array.isArray(d.projects)||d.projects.length>200))return false;
+  return true;
+}
+function backupMsg(t){$("backupMsg").textContent=t;}
+async function sha256Hex(text){
+  const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+function buildBackup(){
+  return{app:"TON-DOT",version:4,exportedAt:new Date().toISOString(),day:state.day,action:state.action,actionDone:!!state.actionDone,tasks:state.tasks,note:state.note,notes:state.notes,projects:state.projects,history:state.history,bilans:state.bilans,profile:state.profile};
+}
+function downloadJSON(obj,name){
+  const blob=new Blob([JSON.stringify(obj,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+$("exportBtn").onclick=async()=>{
+  const data=buildBackup();
+  data.checksum=await sha256Hex(JSON.stringify({...data,checksum:""}));
+  downloadJSON(data,"ton-dot-sauvegarde-"+dayKey+".json");
+  backupMsg("✅ Sauvegarde complète téléchargée (version 4, intégrité SHA-256 incluse).");
+};
+function b64(buf){return btoa(String.fromCharCode(...new Uint8Array(buf)));}
+function unb64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
+async function deriveKey(password,salt){
+  const km=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",salt:salt,iterations:150000,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+$("exportEncBtn").onclick=async()=>{
+  const pw=prompt("Mot de passe de chiffrement (8 caractères minimum). Il n'est jamais stocké : sans lui, la sauvegarde est irrécupérable.");
+  if(!pw||pw.length<8){backupMsg("Export chiffré annulé : mot de passe trop court ou absent.");return;}
+  const pw2=prompt("Confirme le mot de passe :");
+  if(pw!==pw2){backupMsg("⛔ Les mots de passe ne correspondent pas. Rien n'a été exporté.");return;}
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const key=await deriveKey(pw,salt);
+  const data=buildBackup();
+  data.checksum=await sha256Hex(JSON.stringify({...data,checksum:""}));
+  const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv:iv},key,new TextEncoder().encode(JSON.stringify(data)));
+  downloadJSON({app:"TON-DOT",encrypted:true,version:4,salt:b64(salt),iv:b64(iv),data:b64(cipher)},"ton-dot-sauvegarde-chiffree-"+dayKey+".json");
+  backupMsg("✅ Sauvegarde chiffrée téléchargée (AES-GCM). Garde ton mot de passe en lieu sûr.");
+};
+$("importBtn").onclick=()=>$("importFile").click();
+async function applyImport(d){
+  if(!validBackup(d)){backupMsg("⛔ Fichier refusé : ce n'est pas une sauvegarde TON-DOT valide. Tes données actuelles sont intactes.");return;}
+  if(d.checksum){
+    const expected=await sha256Hex(JSON.stringify({...d,checksum:""}));
+    if(expected!==d.checksum){backupMsg("⛔ Fichier refusé : l'empreinte d'intégrité ne correspond pas (fichier modifié ou corrompu). Tes données sont intactes.");return;}
+  }
+  const hasHistory=Array.isArray(d.history);
+  const ok=confirm("Remplacer tes données actuelles par cette sauvegarde (version "+(d.version||2)+") ?\n\nTâches : "+d.tasks.length+"\nHistorique : "+(hasHistory?d.history.length+" entrée(s)":"absent (ton historique actuel sera conservé)"));
+  if(!ok){backupMsg("Import annulé. Tes données actuelles sont intactes.");return;}
+  const migrated=migrate(d);
+  if(!hasHistory)migrated.history=state.history;
+  state=migrated;
+  save();applyTheme();renderAll();renderProfile();$("noteInput").value=state.note;
+  backupMsg("✅ Sauvegarde restaurée et migrée vers le format actuel : "+state.tasks.length+" tâche(s), "+state.projects.length+" projet(s), "+state.notes.length+" note(s), "+state.history.length+" entrée(s) d'historique.");
+}
+$("importFile").addEventListener("change",e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  if(f.size>2097152){backupMsg("⛔ Fichier refusé : trop volumineux (2 Mo maximum). Tes données actuelles sont intactes.");return;}
+  f.text().then(async txt=>{
+    let d;
+    try{d=JSON.parse(txt);}catch(err){backupMsg("⛔ Fichier refusé : ce n'est pas un JSON valide. Tes données actuelles sont intactes.");return;}
+    if(d&&d.encrypted===true){
+      const pw=prompt("Cette sauvegarde est chiffrée. Entre ton mot de passe :");
+      if(!pw){backupMsg("Import annulé.");return;}
+      try{
+        const key=await deriveKey(pw,unb64(d.salt));
+        const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(d.iv)},key,unb64(d.data));
+        d=JSON.parse(new TextDecoder().decode(plain));
+      }catch(err){backupMsg("⛔ Déchiffrement impossible : mot de passe incorrect ou fichier corrompu. Tes données sont intactes.");return;}
+    }
+    applyImport(d);
+  }).catch(()=>backupMsg("⛔ Impossible de lire ce fichier. Tes données actuelles sont intactes."));
+});
+/* ===== Rendu global et démarrage ===== */
+function renderAll(){renderDashboard();renderTasks();renderProjects();renderNotes();renderStats();renderCalendar();renderHistory();checkReminders();}
+applyTheme();
+renderAction();renderProfile();renderAll();
+if(!state.profile.onboarded){chatAdd("bot","Bienvenue 👋 Commence par remplir ton profil dans Réglages, puis définis ton action du jour dans l'Accueil. Dis « aide » pour découvrir mes commandes.");}
+else chatAdd("bot","Bonjour"+(state.profile.name?" "+state.profile.name:"")+" 👋 Dis « résumé » pour ton point du jour, ou « aide » pour mes commandes.");
+setInterval(checkReminders,60000);
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{});}
+/* Exports pour les tests automatisés (Node), sans effet dans le navigateur */
+if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,computeStats:computeStats,taskStats:taskStats,projectProgress:projectProgress,planForGoal:planForGoal,validBackup:validBackup,validHistory:validHistory,addDays:addDays};}
+
+</script>
+</body>
+</html>

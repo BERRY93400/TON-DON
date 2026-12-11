@@ -157,7 +157,7 @@
 <section class="view" id="view-assistant" style="display:none">
   <section class="card">
     <h2>🧠 IA locale (modèle sur l'appareil)</h2>
-    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v25 · build 2026-12-11 22:42</p>
+    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v26 · build 2026-12-11 22:46</p>
     <p class="empty" id="aiStorage" style="margin-top:2px">Stockage : —</p>
     <p class="empty" id="aiWebgpu" style="margin-top:2px">WebGPU : vérification…</p>
     <div id="aiJournal" class="empty" style="margin-top:6px;white-space:pre-line;font-size:12px"></div>
@@ -170,11 +170,13 @@
     </div>
     <label class="lbl" style="flex-direction:row;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="aiDataConsent" style="width:auto"> Autoriser l'IA à lire mes tâches et objectifs locaux pour répondre</label>
     <button class="ghost" id="aiDelete" style="margin-top:10px;width:100%">🗑️ Supprimer le modèle téléchargé</button>
+    <label class="check" style="margin-top:8px"><input type="checkbox" id="aiQuality"> Mode qualité (modèle 1,5 Md, ~880 Mo)</label>
+    <button class="ghost" id="aiCopyJournal" style="margin-top:8px;width:100%">📋 Copier le journal</button>
     <button class="ghost" id="aiDiagBtn" style="margin-top:8px;width:100%">🔍 Diagnostic WebGPU</button>
     <div id="aiDiag" class="empty" style="margin-top:10px;display:none"></div>
     <div id="aiSafariHelp" style="display:none;margin-top:10px">
       <p class="empty">WebGPU n'est pas disponible dans ce contexte. Deux causes possibles : navigateur intégré à une application (WebGPU bloqué), ou iOS antérieur à la version 26 (WebGPU absent de Safari). Pour utiliser l'IA locale :</p>
-      <p class="empty" style="margin-top:6px">1. Vérifie iOS : Réglages → Général → Mise à jour logicielle (il faut <strong>iOS 26 ou plus</strong>).<br>2. Ouvre <strong>Safari</strong> sur ton iPhone.<br>3. Va sur <strong>berry93400.github.io/TON-DON</strong> (ou touche « Copier le lien » puis colle-le dans Safari).<br>4. Partager → « Sur l'écran d'accueil », puis ouvre TON-DOT depuis son icône.<br>5. Assistant → Activer l'IA locale.<br><br>Si WebGPU reste absent sous iOS 26+ : vérifie que le <strong>mode Isolement</strong> (Lockdown Mode) n'est pas activé pour ce site (il désactive WebGPU).</p>
+      <p class="empty" style="margin-top:6px">1. Vérifie iOS : Réglages → Général → Mise à jour logicielle (iOS 18 ou plus recommandé).<br>2. Ouvre <strong>Safari</strong> sur ton iPhone.<br>3. Va sur <strong>berry93400.github.io/TON-DON</strong> (ou touche « Copier le lien » puis colle-le dans Safari).<br>4. Partager → « Sur l'écran d'accueil », puis ouvre TON-DOT depuis son icône.<br>5. Assistant → Activer l'IA locale.<br><br>Si WebGPU reste absent : vérifie que le <strong>mode Isolement</strong> (Lockdown Mode) n'est pas activé pour ce site (il désactive WebGPU).</p>
       <button class="ghost" id="aiCopyLink" style="margin-top:8px;width:100%">📋 Copier le lien pour Safari</button>
     </div>
   </section>

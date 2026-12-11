@@ -26,9 +26,9 @@ window.TonDotAI = (function () {
     if (el) el.textContent = "Stockage : " + text;
   }
   let usedBackend = "—";
-  function setWebgpuLine(ok) {
+  function setWebgpuLine(ok, f16) {
     const el = typeof document !== "undefined" && document.getElementById("aiWebgpu");
-    if (el) el.textContent = ok ? "WebGPU : OK" : "WebGPU : indisponible";
+    if (el) el.textContent = ok ? ("WebGPU : OK · shader-f16 : " + (f16 === false ? "non" : "oui")) : "WebGPU : indisponible";
     const help = typeof document !== "undefined" && document.getElementById("aiSafariHelp");
     if (help) help.style.display = ok ? "none" : "block";
   }
@@ -62,6 +62,11 @@ window.TonDotAI = (function () {
     };
     if (navigator.storage && navigator.storage.estimate) {
       try { const est = await navigator.storage.estimate(); d.storageEstimate = { usage: est.usage || 0, quota: est.quota || 0 }; } catch (e) {}
+      try { d.persisted = await navigator.storage.persisted(); } catch (e) { d.persisted = null; }
+      try {
+        const ad = await navigator.gpu.requestAdapter();
+        if (ad && ad.limits) d.limits = { maxBufferSize: ad.limits.maxBufferSize, maxStorageBufferBindingSize: ad.limits.maxStorageBufferBindingSize };
+      } catch (e) {}
     }
     const iosMatch = ua.match(/iPhone OS (\d+)_/);
     d.iosVersion = iosMatch ? Number(iosMatch[1]) : null;
@@ -101,7 +106,7 @@ window.TonDotAI = (function () {
 
   async function checkWebGPU() {
     const d = await diagnose();
-    setWebgpuLine(!!d.adapterOk);
+    setWebgpuLine(!!d.adapterOk, d.f16);
     if (!d.adapterOk) return { ok: false, reason: d.reason, diag: d };
     return { ok: true, reason: d.reason, diag: d };
   }
@@ -157,7 +162,7 @@ window.TonDotAI = (function () {
      écriture OPFS par blocs, reprise sans retélécharger les fichiers complets,
      3 essais par morceau avec délai croissant, vérification de taille finale.
      Les fichiers sont ensuite servis localement par le service worker. */
-  const MODEL_FILES = [
+  const FILES_05 = [
     ["mlc-chat-config.json", 2041], ["ndarray-cache.json", 102431], ["tensor-cache.json", 102431],
     ["tokenizer_config.json", 7308], ["vocab.json", 2776833], ["merges.txt", 1671839],
     ["tokenizer.json", 7031645],
@@ -166,18 +171,42 @@ window.TonDotAI = (function () {
     ["params_shard_6.bin", 33297408], ["params_shard_7.bin", 14605824],
     ["Qwen2-0.5B-Instruct-q4f16_1_cs1k-webgpu.wasm", 5742843]
   ];
-  const WASM_URL = "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/Qwen2-0.5B-Instruct-q4f16_1_cs1k-webgpu.wasm";
+  const FILES_15 = [
+    ["mlc-chat-config.json", 2043], ["ndarray-cache.json", 124489], ["tensor-cache.json", 124489],
+    ["tokenizer_config.json", 7308], ["vocab.json", 2776833], ["merges.txt", 1671839],
+    ["tokenizer.json", 7031645],
+    ["params_shard_0.bin", 116686848], ["params_shard_1.bin", 22330368]
+  ];
+  for (let i = 2; i <= 28; i++) FILES_15.push(["params_shard_" + i + ".bin", 26331136]);
+  FILES_15.push(["params_shard_29.bin", 18589696]);
+  FILES_15.push(["Qwen2-1.5B-Instruct-q4f16_1_cs1k-webgpu.wasm", 6225379]);
+  const MODELS = {
+    std: { id: MODEL_ID, files: FILES_05, dir: "tondot-model", label: "0,5 Md (~276 Mo)" },
+    quality: { id: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC", files: FILES_15, dir: "tondot-model-15", label: "1,5 Md (~880 Mo)" }
+  };
+  let modelKey = "std";
+  try { if (localStorage.getItem("tondot-quality") === "1") modelKey = "quality"; } catch (e) {}
+  function activeModel() { return MODELS[modelKey]; }
   function fileUrl(name) {
-    return name.endsWith(".wasm") ? WASM_URL : "https://huggingface.co/mlc-ai/" + MODEL_ID + "/resolve/main/" + name;
+    if (name.endsWith(".wasm")) return "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/" + name;
+    return "https://huggingface.co/mlc-ai/" + activeModel().id + "/resolve/main/" + name;
   }
+  /* Reprise propre après arrière-plan : le téléchargement attend le retour au premier plan. */
+  let pageHidden = false;
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", function () {
+    pageHidden = document.hidden;
+    if (!pageHidden) logStep("↩ Retour au premier plan : reprise du téléchargement si en cours");
+  });
+  async function waitVisible() { while (pageHidden) await sleep(500); }
   const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 
   async function downloadModelFiles(progressCb) {
-    const total = MODEL_FILES.reduce(function (a, f) { return a + f[1]; }, 0);
-    let done = 0;
+    const model = activeModel();
+    const total = model.files.reduce(function (a, f) { return a + f[1]; }, 0);
+    let done = 0, downloadedAny = false;
     const root = await navigator.storage.getDirectory();
-    const dir = await root.getDirectoryHandle("tondot-model", { create: true });
-    for (const [name, size] of MODEL_FILES) {
+    const dir = await root.getDirectoryHandle(model.dir, { create: true });
+    for (const [name, size] of model.files) {
       const handle = await dir.getFileHandle(name, { create: true });
       let existing = 0;
       try { existing = (await handle.getFile()).size; } catch (e) {}
@@ -187,6 +216,8 @@ window.TonDotAI = (function () {
       let offset = existing;
       const CHUNK = 8 * 1024 * 1024;
       while (offset < size) {
+        await waitVisible();
+        downloadedAny = true;
         const end = Math.min(offset + CHUNK, size) - 1;
         let ok = false, lastErr = null;
         for (let attempt = 1; attempt <= 3 && !ok; attempt++) {
@@ -214,6 +245,7 @@ window.TonDotAI = (function () {
       }
       done += size;
     }
+    if (!downloadedAny) logStep("✓ Chargé depuis le stockage (aucun téléchargement)");
     return true;
   }
 
@@ -221,10 +253,10 @@ window.TonDotAI = (function () {
     if (status === "ready" && engine) return true;
     const gpu = await checkWebGPU();
     if (!gpu.ok) { setStatus("unavailable", gpu.reason); return false; }
-    activeModelId = (gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID;
+    activeModelId = modelKey === "quality" ? MODELS.quality.id : ((gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID);
     try {
       lastStage = "vérification réseau";
-      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v25)");
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v26)");
       const pf = await preflight();
       if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
       lastStage = "chargement du moteur WebLLM";
@@ -281,6 +313,14 @@ window.TonDotAI = (function () {
       return true;
     } catch (e) {
       engine = null;
+      if (modelKey === "quality") {
+        logStep("✗ Mode qualité en échec : bascule automatique sur le modèle 0,5 Md");
+        modelKey = "std";
+        try { localStorage.setItem("tondot-quality", "0"); } catch (err) {}
+        const tgl = typeof document !== "undefined" && document.getElementById("aiQuality");
+        if (tgl) tgl.checked = false;
+        return load(progressCb);
+      }
       setStatus("error", "Échec du chargement. " + explainError(e));
       return false;
     }
@@ -314,7 +354,7 @@ window.TonDotAI = (function () {
     } catch (e) {}
     try {
       const root = await navigator.storage.getDirectory();
-      for (const d of ["tondot-model", "tvmjs-opfs-store"]) {
+      for (const d of ["tondot-model", "tondot-model-15", "tvmjs-opfs-store"]) {
         try { await root.removeEntry(d, { recursive: true }); removed++; } catch (e) {}
       }
     } catch (e) {}
@@ -345,6 +385,10 @@ window.TonDotAI = (function () {
   return {
     MODEL_ID: MODEL_ID, MODEL_SIZE_MB: MODEL_SIZE_MB, VRAM_MB: VRAM_MB, WEBLLM_URL: WEBLLM_URL,
     getStatus: function () { return status; },
+    getBackend: function () { return usedBackend; },
+    getJournal: function () { return journal.slice(); },
+    setQuality: function (on) { modelKey = on ? "quality" : "std"; try { localStorage.setItem("tondot-quality", on ? "1" : "0"); } catch (e) {} },
+    isQuality: function () { return modelKey === "quality"; },
     isGenerating: function () { return generating; },
     setOnStatus: function (fn) { onStatus = fn; },
     classifyContext: classifyContext, diagnose: diagnose,
