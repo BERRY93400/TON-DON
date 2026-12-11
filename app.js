@@ -639,7 +639,7 @@ function checkReminders(){
   const hhmm=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
   const banner=$("reminderBanner");
   const msgs=[];
-  if(hhmm>=state.profile.morning&&!state.action)msgs.push("🌅 Rappel du matin : définis ton action principale du jour.");
+  if(hhmm>=state.profile.morning&&hhmm<state.profile.evening&&!state.action)msgs.push("🌅 Rappel du matin : définis ton action principale du jour.");
   const late=state.tasks.filter(t=>!t.done&&!t.archived&&t.due&&t.due<dayKey).length;
   if(late)msgs.push("⏰ "+late+" tâche(s) en retard à traiter.");
   const dueToday=state.tasks.filter(t=>!t.done&&!t.archived&&t.due===dayKey).length;
