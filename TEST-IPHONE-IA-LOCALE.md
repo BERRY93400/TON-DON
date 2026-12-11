@@ -57,3 +57,7 @@ Broklin confirme les 8 tests sur iPhone : chargement à froid, rechargement depu
 ## Validation finale v39 — 2026-12-11 23:58 (Safari, capture de Broklin)
 
 Auto-test **8/8 réussis** : Version v39 (SW tondot-v39), WebGPU présent (adaptateur OK, shader-f16 oui, maxBufferSize 1024 Mo), stockage OPFS 573 Mo / 39 322 Mo, modèle en cache 282 Mo 16/16, moteur ready chargé depuis le stockage en 4,8 s, routage règles OK, génération française 2 phrases en 2,1 s (56 tokens/s) après post-traitement, hors ligne OK. Cause de la régression du soir : redirection Hugging Face vers us.aws.cdn.hf.co bloquée par la CSP — corrigée en v33. Mission IA locale terminée et validée de bout en bout.
+
+## Validation v41 — 2026-12-12 00:31 (icône écran d'accueil, capture de Broklin)
+
+Auto-test **8/8** : Modèle actif 1,5B, Version v41 (SW tondot-v41), WebGPU OK (f16, 1024 Mo), stockage OPFS persistant oui (2247 Mo / 39 322 Mo), modèle 845 Mo 38/38, moteur ready chargé depuis le stockage en 5,3 s, routage OK, génération 1,5B française au tutoiement sans numéro orphelin ni répétition (1 phrase, 1,2 s, 21 tokens/s), hors ligne OK. Rechargement automatique et Mode qualité coché confirmés.
