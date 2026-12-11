@@ -294,7 +294,7 @@ window.TonDotAI = (function () {
     activeModelId = modelKey === "quality" ? MODELS.quality.id : ((gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID);
     try {
       lastStage = "vérification réseau";
-      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v32)");
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v34)");
       const pf = await preflight();
       if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
       lastStage = "chargement du moteur WebLLM";
@@ -357,6 +357,7 @@ window.TonDotAI = (function () {
       }
       loadStats.ms = Date.now() - loadStart;
       setStorageLine(usedBackend); setWebgpuLine(true);
+      try { const p = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : null; logStep("Stockage persistant : " + (p === null ? "non mesurable" : (p ? "oui" : "non"))); } catch (e) {}
       setStatus("ready", "IA locale prête — modèle sur l'appareil, aucune donnée transmise.");
       return true;
     } catch (e) {
@@ -420,7 +421,7 @@ window.TonDotAI = (function () {
     let full = "";
     try {
       const stream = await engine.chat.completions.create({
-        messages: messages, stream: true, temperature: 0.3, top_p: 0.9, max_tokens: 200, repetition_penalty: 1.1
+        messages: messages, stream: true, temperature: 0.3, top_p: 0.9, max_tokens: 120, repetition_penalty: 1.1
       });
       const genStart = Date.now(); let tokenCount = 0;
       for await (const chunk of stream) {

@@ -463,18 +463,19 @@ $("aiAutoTest").onclick=async()=>{
     const mc=await TonDotAI.getModelCacheInfo();
     add(mc.present,"4. Modèle en cache",(mc.present?"présent":"incomplet")+" · "+Math.round(mc.bytes/1048576)+" Mo · "+mc.complete+"/"+mc.total+" fichiers complets");
     const ls=TonDotAI.getLoadStats();
-    add(TonDotAI.getStatus()==="ready","5. Moteur","état "+TonDotAI.getStatus()+" · chargement "+(ls.ms?(ls.ms/1000).toFixed(1)+" s":"non mesuré")+" · "+(ls.fromCache?"depuis le stockage":"téléchargé"),"moteur non prêt (active l'IA locale puis relance l'auto-test)");
+    add(TonDotAI.getStatus()==="ready","5. Moteur","état "+TonDotAI.getStatus()+" · chargement "+(ls.ms?(ls.ms/1000).toFixed(1)+" s":"non mesuré")+" · "+(ls.fromCache?"chargé depuis le stockage":"téléchargé"),"moteur non prêt (active l'IA locale puis relance l'auto-test)");
     const greet=assistantReply("Slt");
     add(/salut/i.test(greet),"6. Routage","« Slt » → assistant à règles : « "+greet.slice(0,60)+"… »");
     if(TonDotAI.getStatus()==="ready"){
       const t0=Date.now();
       const reply=await TonDotAI.generate([{role:"system",content:"Tu es l'assistant de TON-DOT. Réponds toujours en français, en 1 à 3 phrases courtes et simples. N'invente jamais d'informations. Si tu ne sais pas, dis-le."},{role:"user",content:"Comment organiser ma semaine ?"}]);
       const gs=TonDotAI.getGenStats();
-      const sentences=reply.split(/[.!?]+/).filter(s=>s.trim().length>2).length;
-      const words=reply.toLowerCase().split(/\s+/).filter(Boolean);
+      const processed=postProcessReply(reply);
+      const sentences=processed.split(/[.!?]+/).filter(s=>s.trim().length>2).length;
+      const words=processed.toLowerCase().split(/\s+/).filter(Boolean);
       const fr=words.filter(w=>/^(je|tu|les|des|une|un|le|la|et|est|pour|avec|dans|sur|pas|que|qui|ton|tes|à|de|du|en|au|aux|ce|sont|peut|chaque|semaine|tâches|journée)$/.test(w)).length;
-      const okFr=reply.trim().length>0&&sentences<=3&&(words.length<8||fr/words.length>=0.08);
-      add(okFr,"7. Génération","français "+(okFr?"oui":"à vérifier")+" · "+sentences+" phrase(s) · "+((Date.now()-t0)/1000).toFixed(1)+" s · "+(gs.ms?Math.round(gs.tokens/(gs.ms/1000))+" tokens/s":"?")+" · « "+reply.slice(0,80)+"… »",reply);
+      const okFr=processed.trim().length>0&&sentences<=3&&(words.length<8||fr/words.length>=0.08);
+      add(okFr,"7. Génération","français, non vide, 3 phrases max après post-traitement : "+(okFr?"oui":"à vérifier")+" · "+sentences+" phrase(s) · "+((Date.now()-t0)/1000).toFixed(1)+" s · "+(gs.ms?Math.round(gs.tokens/(gs.ms/1000))+" tokens/s":"?")+" · réponse : « "+processed+" »",processed);
     }else add(false,"7. Génération","non testée","moteur non prêt");
     let swCached=false;try{if(typeof window!=="undefined"&&"caches" in window){const keys=await window.caches.keys();swCached=keys.some(k=>k.startsWith("tondot-v"));}else if(navigator.serviceWorker){const reg=await navigator.serviceWorker.getRegistration();swCached=!!(reg&&reg.active);}}catch(e){}
     add(swCached&&mc.present,"8. Hors ligne","app en cache SW : "+(swCached?"oui":"non")+" · modèle rechargeable sans réseau : "+(mc.present?"oui":"non"));
@@ -571,8 +572,17 @@ function proposeActionsFromAI(text,anchor){
   };
   anchor.after(btn);
 }
+
+/* Post-traitement : tronque à 3 phrases (dernière fin de phrase complète). */
+function postProcessReply(reply){
+  const clean=(reply||"").trim();
+  if(!clean)return "";
+  const parts=clean.match(/[^.!?…]+[.!?…]+["»)]?\s*/g)||[clean];
+  if(parts.length<=3)return clean;
+  return parts.slice(0,3).join("").trim();
+}
 async function chatSendAI(v){
-  const sys="Tu es l'assistant de TON-DOT. Réponds toujours en français, en 1 à 3 phrases courtes et simples. N'invente jamais d'informations. Si le message est une salutation, salue brièvement et propose ton aide pour les tâches. Utilise uniquement les tâches fournies si elles sont données. Si tu ne sais pas, dis-le."+aiContext();
+  const sys="Tu es l'assistant de TON-DOT. Réponds toujours en français, en 1 à 3 phrases courtes et simples. N'invente jamais d'informations. Si le message est une salutation, salue brièvement et propose ton aide pour les tâches. Utilise uniquement les tâches fournies si elles sont données. Si tu ne sais pas, dis-le. Réponds en 3 phrases maximum. Phrases courtes, vocabulaire simple, conseils concrets en liste numérotée si on demande de l'organisation. Pas de généralités."+aiContext();
   aiHistory.push({role:"user",content:v});
   const bubble=chatAdd("bot","…");
   $("aiCancel").style.display="block";
@@ -581,7 +591,7 @@ async function chatSendAI(v){
       bubble.textContent=partial;$("chatLog").scrollTop=$("chatLog").scrollHeight;
     });
     /* Filtre qualité : réponse vide, répétitive ou non française → assistant à règles. */
-    const clean=(reply||"").trim();
+    const clean=postProcessReply(reply);
     const words=clean.toLowerCase().split(/\s+/).filter(Boolean);
     const frWords=words.filter(w=>/^(je|tu|il|elle|nous|vous|les|des|une|un|le|la|et|est|pour|avec|dans|sur|pas|que|qui|ton|tes|ta|mes|à|de|du|en|au|aux|ce|cette|sont|peut|veux|fais|dis|merci|salut|bonjour)$/.test(w)).length;
     const linesRep=clean.split("\n").filter(Boolean);
@@ -598,6 +608,16 @@ async function chatSendAI(v){
     bubble.textContent="⚠️ L'IA locale a échoué ("+(e&&e.message?e.message:e)+"). Je réponds avec l'assistant à règles :\n"+assistantReply(v);
   }finally{$("aiCancel").style.display="none";}
 }
+
+/* Organisation : tâches locales si présentes, sinon 3 conseils courts. */
+function organizeReply(){
+  const open=state.tasks.filter(t=>!t.done&&!t.archived);
+  if(open.length){
+    const sorted=open.slice().sort((x,y)=>((x.due||"9999")<(y.due||"9999")?-1:1));
+    return "🗓️ Ta semaine, à partir de tes tâches :\n"+sorted.slice(0,5).map((t,i)=>(i+1)+". "+t.text+(t.due?" (échéance "+fmtDate(t.due)+")":"")).join("\n")+"\nCommence par la première, une seule à la fois.";
+  }
+  return "🗓️ Pour organiser ta semaine :\n1. Note tes 3 tâches les plus importantes.\n2. Bloque 30 minutes pour la première, dès aujourd'hui.\n3. Le soir, coche ce qui est fait et choisis la tâche de demain.";
+}
 function chatSend(){
   const v=$("chatInput").value.trim();if(!v)return;
   $("chatInput").value="";
@@ -605,6 +625,8 @@ function chatSend(){
   /* Salutations et commandes simples : assistant à règles en priorité.
      Le modèle ne traite que les questions libres. */
   const low=v.toLowerCase();
+  const org=/(organiser|organise|planifier|planifie|priorités|priorites)/.test(low);
+  if(org){chatAdd("bot",organizeReply());return;}
   const simple=/^(slt|salut|bonjour|bonsoir|hello|coucou|yo|hey)\b/.test(low)||/(résumé|resume|bilan|demain|programme|priorités|priorites|en retard|retards|aide|ajoute|ajouter|termine|terminer|combien|recherche|décompose|decompose)/.test(low);
   if(!simple&&window.TonDotAI&&TonDotAI.getStatus()==="ready"){chatSendAI(v);}
   else chatAdd("bot",assistantReply(v));
