@@ -73,7 +73,17 @@
   <textarea class="note-input" id="noteInput" rows="4" placeholder="Écris ta note ici… elle est gardée sur ton téléphone."></textarea>
 </section>
 
-<footer>TON-DOT V1 — tes données restent sur ton appareil, aucun compte, aucun coût.</footer>
+<section class="card">
+  <h2>💾 Sauvegarde</h2>
+  <div class="row">
+    <button id="exportBtn" style="flex:1">⬇️ Exporter</button>
+    <button id="importBtn" class="ghost" style="flex:1">⬆️ Importer</button>
+  </div>
+  <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+  <p class="empty" id="backupMsg" style="margin-top:10px"></p>
+</section>
+
+<footer>TON-DOT V2 — tes données restent sur ton appareil, aucun compte, aucun coût.</footer>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -111,6 +121,40 @@ $("taskInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("taskAdd").cl
 $("noteInput").value=state.note||"";
 $("noteInput").addEventListener("input",e=>{state.note=e.target.value;save();});
 renderAction();renderTasks();
+function validBackup(d){
+  if(!d||typeof d!=="object"||Array.isArray(d))return false;
+  if(d.app!=="TON-DOT")return false;
+  if(typeof d.action!=="string")return false;
+  if(typeof d.note!=="string")return false;
+  if(!Array.isArray(d.tasks))return false;
+  return d.tasks.every(t=>t&&typeof t.text==="string"&&typeof t.done==="boolean");
+}
+function backupMsg(t){$("backupMsg").textContent=t;}
+$("exportBtn").onclick=()=>{
+  const data={app:"TON-DOT",version:2,exportedAt:new Date().toISOString(),day:state.day,action:state.action,actionDone:!!state.actionDone,tasks:state.tasks,note:state.note};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="ton-dot-sauvegarde-"+dayKey+".json";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  backupMsg("✅ Sauvegarde téléchargée : action du jour, "+state.tasks.length+" tâche(s) et note incluses.");
+};
+$("importBtn").onclick=()=>$("importFile").click();
+$("importFile").addEventListener("change",e=>{
+  const f=e.target.files[0];e.target.value="";
+  if(!f)return;
+  f.text().then(txt=>{
+    let d;
+    try{d=JSON.parse(txt);}catch(err){backupMsg("⛔ Fichier refusé : ce n'est pas un JSON valide. Tes données actuelles sont intactes.");return;}
+    if(!validBackup(d)){backupMsg("⛔ Fichier refusé : ce n'est pas une sauvegarde TON-DOT valide. Tes données actuelles sont intactes.");return;}
+    const ok=confirm("Remplacer tes données actuelles par cette sauvegarde ?\n\nAction : « "+(d.action||"—")+" »\nTâches : "+d.tasks.length+"\nNote : "+(d.note?d.note.length+" caractères":"vide"));
+    if(!ok){backupMsg("Import annulé. Tes données actuelles sont intactes.");return;}
+    state={day:dayKey,action:d.action,actionDone:!!d.actionDone,tasks:d.tasks.map(t=>({text:t.text,done:t.done})),note:d.note};
+    save();renderAction();renderTasks();$("noteInput").value=state.note;
+    backupMsg("✅ Sauvegarde restaurée : action, "+state.tasks.length+" tâche(s) et note récupérées.");
+  }).catch(()=>backupMsg("⛔ Impossible de lire ce fichier. Tes données actuelles sont intactes."));
+});
 if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{});}
 </script>
 </body>
