@@ -25,6 +25,13 @@ window.TonDotAI = (function () {
     const el = typeof document !== "undefined" && document.getElementById("aiStorage");
     if (el) el.textContent = "Stockage : " + text;
   }
+  let usedBackend = "—";
+  function setWebgpuLine(ok) {
+    const el = typeof document !== "undefined" && document.getElementById("aiWebgpu");
+    if (el) el.textContent = ok ? "WebGPU : OK" : "WebGPU : indisponible";
+    const help = typeof document !== "undefined" && document.getElementById("aiSafariHelp");
+    if (help) help.style.display = ok ? "none" : "block";
+  }
   function webgpuAvailable() { return typeof navigator !== "undefined" && "gpu" in navigator; }
 
   /* Classification du contexte de navigation (fonction pure, testable) */
@@ -94,6 +101,7 @@ window.TonDotAI = (function () {
 
   async function checkWebGPU() {
     const d = await diagnose();
+    setWebgpuLine(!!d.adapterOk);
     if (!d.adapterOk) return { ok: false, reason: d.reason, diag: d };
     return { ok: true, reason: d.reason, diag: d };
   }
@@ -216,7 +224,7 @@ window.TonDotAI = (function () {
     activeModelId = (gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID;
     try {
       lastStage = "vérification réseau";
-      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v23)");
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v25)");
       const pf = await preflight();
       if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
       lastStage = "chargement du moteur WebLLM";
@@ -250,7 +258,7 @@ window.TonDotAI = (function () {
           appConfig: appConfigW, initProgressCallback: progress("opfs-worker", 1)
         }, { context_window_size: 1024 });
         logStep("✓ Moteur démarré (worker + OPFS)");
-        setStorageLine("OPFS via worker");
+        usedBackend = "opfs-worker"; setStorageLine(usedBackend); setWebgpuLine(true);
       } catch (e) { lastErr = e; engine = null; logStep("✗ Worker : " + (e && e.name ? e.name + " — " : "") + (e && e.message ? e.message : e)); }
       for (const backend of backends) {
         for (let attempt = 1; attempt <= 2 && !engine; attempt++) {
@@ -265,9 +273,10 @@ window.TonDotAI = (function () {
             if (!/failed to store|load failed|failed to fetch|quota|network|opfs/i.test((e && e.message) || "")) throw e;
           }
         }
-        if (engine) break;
+        if (engine) { usedBackend = backend; break; }
       }
       if (!engine) throw lastErr || new Error("Chargement impossible");
+      setStorageLine(usedBackend); setWebgpuLine(true);
       setStatus("ready", "IA locale prête — modèle sur l'appareil, aucune donnée transmise.");
       return true;
     } catch (e) {
@@ -323,7 +332,7 @@ window.TonDotAI = (function () {
     let full = "";
     try {
       const stream = await engine.chat.completions.create({
-        messages: messages, stream: true, temperature: 0.7, max_tokens: 512
+        messages: messages, stream: true, temperature: 0.3, top_p: 0.9, max_tokens: 200, repetition_penalty: 1.1
       });
       for await (const chunk of stream) {
         const delta = (chunk.choices && chunk.choices[0] && chunk.choices[0].delta && chunk.choices[0].delta.content) || "";

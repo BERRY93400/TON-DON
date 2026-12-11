@@ -354,6 +354,9 @@ function assistantReply(raw){
   const late=open.filter(t=>t.due&&t.due<dayKey);
   const cs=computeStats(state.history,dayKey);
   let m;
+  if(/^(slt|salut|bonjour|bonsoir|hello|coucou|yo|hey)\b/.test(msg.trim())){
+    return "Salut "+(state.profile&&state.profile.name?state.profile.name:"")+" ! Je peux t'aider avec tes tâches : dis « résumé », « priorités », « programme de demain », ou pose-moi une question libre si l'IA locale est activée.";
+  }
   if(msg.includes("aide")){
     return "Je peux : ajouter une tâche (« ajoute tâche appeler le garage »), terminer (« termine courses »), résumer (« résumé »), préparer demain (« programme de demain »), prioriser (« priorités »), repérer les retards (« tâches en retard »), décomposer un objectif (« décompose objectif lancer mon activité »), compter (« combien de tâches ») et chercher (« recherche sport »). Tout reste sur ton appareil.";
   }
@@ -506,7 +509,7 @@ function proposeActionsFromAI(text,anchor){
   anchor.after(btn);
 }
 async function chatSendAI(v){
-  const sys="Tu es l'assistant personnel local de TON-DOT. Réponds en français, de façon concise et concrète. Tu fonctionnes entièrement sur l'appareil de l'utilisateur. Pour proposer des tâches, liste-les avec des tirets. N'invente pas de données absentes du contexte."+aiContext();
+  const sys="Tu es un assistant en français. Réponds en 1 à 3 phrases courtes, simples, sans inventer. Si le message est une salutation, salue brièvement et propose ton aide pour les tâches. N'invente jamais de données : utilise uniquement les tâches fournies si elles sont données."+aiContext();
   aiHistory.push({role:"user",content:v});
   const bubble=chatAdd("bot","…");
   $("aiCancel").style.display="block";
@@ -525,7 +528,11 @@ function chatSend(){
   const v=$("chatInput").value.trim();if(!v)return;
   $("chatInput").value="";
   chatAdd("user",v);
-  if(window.TonDotAI&&TonDotAI.getStatus()==="ready"){chatSendAI(v);}
+  /* Salutations et commandes simples : assistant à règles en priorité.
+     Le modèle ne traite que les questions libres. */
+  const low=v.toLowerCase();
+  const simple=/^(slt|salut|bonjour|bonsoir|hello|coucou|yo|hey)\b/.test(low)||/(résumé|resume|bilan|demain|programme|priorités|priorites|en retard|retards|aide|ajoute|ajouter|termine|terminer|combien|recherche|décompose|decompose)/.test(low);
+  if(!simple&&window.TonDotAI&&TonDotAI.getStatus()==="ready"){chatSendAI(v);}
   else chatAdd("bot",assistantReply(v));
 }
 $("chatSend").onclick=chatSend;
