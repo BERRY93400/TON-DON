@@ -44,10 +44,16 @@ window.TonDotAI = (function () {
     if (navigator.storage && navigator.storage.estimate) {
       try { const est = await navigator.storage.estimate(); d.storageEstimate = { usage: est.usage || 0, quota: est.quota || 0 }; } catch (e) {}
     }
+    const iosMatch = ua.match(/iPhone OS (\d+)_/);
+    d.iosVersion = iosMatch ? Number(iosMatch[1]) : null;
     if (!d.gpuPresent) {
-      d.reason = ctx.context === "webview"
-        ? "navigator.gpu absent : les navigateurs intégrés aux applications (WKWebView) n'exposent généralement pas WebGPU, même sur un iPhone compatible. Ouvre TON-DOT dans Safari ou depuis l'écran d'accueil."
-        : "navigator.gpu absent : WebGPU n'est pas exposé par ce navigateur. Sur iPhone, utilise Safari récent ou l'application installée sur l'écran d'accueil.";
+      if (d.iosVersion !== null && d.iosVersion < 26) {
+        d.reason = "navigator.gpu absent : WebGPU n'existe sur iPhone qu'à partir d'iOS 26 (Safari 26). Cet appareil déclare iOS " + d.iosVersion + " : mets iOS à jour (Réglages → Général → Mise à jour logicielle), puis ouvre TON-DOT dans Safari ou depuis l'écran d'accueil. L'iPhone lui-même est compatible.";
+      } else if (ctx.context === "webview") {
+        d.reason = "navigator.gpu absent : les navigateurs intégrés aux applications (WKWebView) n'exposent généralement pas WebGPU, même sur un iPhone compatible. Ouvre TON-DOT dans Safari ou depuis l'écran d'accueil.";
+      } else {
+        d.reason = "navigator.gpu absent : WebGPU n'est pas exposé ici. Si tu es dans le navigateur intégré d'une application, ouvre TON-DOT dans Safari ou depuis l'écran d'accueil ; sinon, vérifie qu'iOS est à jour (26 ou plus).";
+      }
       return d;
     }
     try {

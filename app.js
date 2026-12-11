@@ -456,6 +456,7 @@ async function runDiagnostic(){
     "shader-f16 : "+(d.f16?"oui":"non"),
     "Mémoire appareil (deviceMemory) : "+(d.deviceMemory?("environ "+d.deviceMemory+" Go"):"non exposée par ce navigateur"),
     "Stockage du site : "+(d.storageEstimate?("utilisé "+Math.round(d.storageEstimate.usage/1048576)+" Mo / quota "+Math.round(d.storageEstimate.quota/1048576)+" Mo"):"non mesurable"),
+    "Version iOS déclarée : "+(d.iosVersion?("iOS "+d.iosVersion+(d.iosVersion<26?" — WebGPU exige iOS 26+":"")):"non détectée"),
     "Navigateur : "+d.userAgent
   ];
   if(d.reason)lines.push("Conclusion : "+d.reason);
