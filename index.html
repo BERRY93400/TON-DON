@@ -47,6 +47,35 @@
 </section>
 
 <section class="card">
+  <h2>📊 Statistiques</h2>
+  <div class="stats">
+    <div><strong id="statWeek">0</strong><span>cette semaine</span></div>
+    <div><strong id="statMonth">0</strong><span>ce mois</span></div>
+    <div><strong id="statStreak">0 jour</strong><span>série active</span></div>
+    <div><strong id="statTotal">0</strong><span>total</span></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>📅 Calendrier</h2>
+  <div class="cal-nav">
+    <button class="ghost" id="calPrev" aria-label="mois précédent">◀</button>
+    <strong id="calTitle"></strong>
+    <button class="ghost" id="calNext" aria-label="mois suivant">▶</button>
+  </div>
+  <div class="cal-grid" id="calGrid"></div>
+  <p class="empty" id="filterInfo" style="margin-top:8px"></p>
+</section>
+
+<section class="card">
+  <h2>🕘 Historique</h2>
+  <input class="action-input" id="searchInput" placeholder="🔎 Rechercher une ancienne tâche…" maxlength="120">
+  <ul id="historyList" style="margin-top:8px"></ul>
+  <p class="empty" id="historyEmpty"></p>
+  <button class="ghost" id="archiveToggle" style="margin-top:12px;width:100%">🗄️ Voir les archives</button>
+</section>
+
+<section class="card">
   <h2>💾 Sauvegarde</h2>
   <div class="row">
     <button id="exportBtn" style="flex:1">⬇️ Exporter</button>
@@ -56,7 +85,7 @@
   <p class="empty" id="backupMsg" style="margin-top:10px"></p>
 </section>
 
-<footer>TON-DOT V2.1 — tes données restent sur ton appareil, aucun compte, aucun coût.</footer>
+<footer>TON-DOT V3 — tes données restent sur ton appareil, aucun compte, aucun coût.</footer>
 
 <script src="app.js" defer></script>
 </body>

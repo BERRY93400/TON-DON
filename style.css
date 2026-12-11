@@ -25,3 +25,15 @@
   .progress{height:8px;background:#0b1220;border-radius:4px;overflow:hidden;margin-top:10px}
   .progress div{height:100%;background:var(--ok);width:0%;transition:width .3s}
   footer{color:var(--muted);font-size:13px;text-align:center;margin-top:24px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.stats div{background:#0b1220;border-radius:10px;padding:10px 4px}
+.stats strong{display:block;font-size:18px;color:var(--accent)}
+.stats span{font-size:11px;color:var(--muted)}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;text-transform:capitalize}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal-head{font-size:12px;color:var(--muted);padding:4px 0}
+.cal-day{background:#0b1220;color:var(--text);border:1px solid #334155;border-radius:8px;padding:8px 0;font-size:14px;cursor:pointer}
+.cal-day.active{border-color:var(--ok);color:var(--ok);font-weight:700}
+.cal-day.today{background:var(--accent);color:#082f49;font-weight:700}
+.cal-day.selected{outline:2px solid var(--accent)}
+.hist-day{color:var(--muted);font-size:13px;text-transform:capitalize;margin:14px 0 2px}
