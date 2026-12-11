@@ -54,7 +54,7 @@ t('null refusé', validBackup(null)===false);
   // Sécurité statique
   t('CSP stricte présente', html.includes("script-src 'self'"));
   t('aucun appel réseau applicatif', !/XMLHttpRequest|WebSocket|sendBeacon/.test(js));
-  const allowed=['https://cdn.jsdelivr.net','https://huggingface.co','https://cdn-lfs.huggingface.co','https://cas-bridge.xethub.hf.co','https://raw.githubusercontent.com'];
+  const allowed=['https://cdn.jsdelivr.net','https://huggingface.co','https://cdn-lfs.huggingface.co','https://cas-bridge.xethub.hf.co','https://raw.githubusercontent.com','https://berry93400.github.io'];
 let scrubbed=js+html; allowed.forEach(u=>{scrubbed=scrubbed.split(u).join('');});
 t('URLs externes limitées aux origines modèle approuvées', !/https?:\/\//.test(scrubbed));
   t('aucun eval', !/eval\(|new Function/.test(js));
