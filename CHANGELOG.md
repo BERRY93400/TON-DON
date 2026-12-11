@@ -37,3 +37,9 @@
 - Contexte local (tâches/objectifs) uniquement avec autorisation explicite ; création de tâches proposées par l'IA uniquement après confirmation.
 - Repli automatique sur l'assistant à règles si WebGPU ou le modèle est indisponible.
 - CSP limitée aux origines officielles du moteur et du modèle.
+
+## v22–v24 — 2026-12-11 (chargement IA locale validé sur iPhone)
+- v22 : téléchargement du modèle par morceaux Range de 8 Mo vers OPFS (reprise, 3 essais par morceau, vérification de taille), service local des fichiers par le service worker — contourne l'échec Safari « Failed to store params_shard_N.bin : Load failed » sur les gros fichiers.
+- v23 : ligne « Version/build », ligne « Stockage » en direct, journal des 10 dernières étapes.
+- v24 : masquage de l'aide Safari quand l'IA est prête.
+- Validation : modèle chargé et première génération française réelle sur iPhone (Safari, 2026-12-11 22:39).
