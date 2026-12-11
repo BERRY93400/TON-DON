@@ -163,6 +163,13 @@
     </div>
     <label class="lbl" style="flex-direction:row;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="aiDataConsent" style="width:auto"> Autoriser l'IA à lire mes tâches et objectifs locaux pour répondre</label>
     <button class="ghost" id="aiDelete" style="margin-top:10px;width:100%">🗑️ Supprimer le modèle téléchargé</button>
+    <button class="ghost" id="aiDiagBtn" style="margin-top:8px;width:100%">🔍 Diagnostic WebGPU</button>
+    <div id="aiDiag" class="empty" style="margin-top:10px;display:none"></div>
+    <div id="aiSafariHelp" style="display:none;margin-top:10px">
+      <p class="empty">Tu es dans le navigateur intégré d'une application : WebGPU y est bloqué. Pour utiliser l'IA locale :</p>
+      <p class="empty" style="margin-top:6px">1. Ouvre <strong>Safari</strong> sur ton iPhone.<br>2. Va sur <strong>berry93400.github.io/TON-DON</strong> (ou touche « Copier le lien » puis colle-le dans Safari).<br>3. Partager → « Sur l'écran d'accueil », puis ouvre TON-DOT depuis son icône.<br>4. Assistant → Activer l'IA locale.</p>
+      <button class="ghost" id="aiCopyLink" style="margin-top:8px;width:100%">📋 Copier le lien pour Safari</button>
+    </div>
   </section>
   <section class="card">
     <h2>🤖 Assistant</h2>

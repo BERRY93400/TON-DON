@@ -437,7 +437,7 @@ $("aiToggle").onclick=async()=>{
   if(s==="ready"||s==="loading"){await TonDotAI.unload();return;}
   const cached=await TonDotAI.modelCached();
   const gpu=await TonDotAI.checkWebGPU();
-  if(!gpu.ok){$("aiStatus").textContent="🔴 IA indisponible : "+gpu.reason+" L'assistant à règles reste actif.";return;}
+  if(!gpu.ok){$("aiStatus").textContent="🔴 IA indisponible : "+gpu.reason+" L'assistant à règles reste actif.";runDiagnostic();return;}
   const mem=navigator.deviceMemory?(" Mémoire détectée : environ "+navigator.deviceMemory+" Go."):"";
   const ok=confirm(cached?"Le modèle est déjà sur l'appareil : le charger maintenant ? (aucun téléchargement)":"Télécharger le modèle Qwen2.5-0.5B (environ 276 Mo) depuis Hugging Face ?\n\nSeuls les fichiers du modèle sont téléchargés : aucune donnée personnelle n'est envoyée."+mem+"\n\nConseil : utilise le Wi-Fi.");
   if(!ok)return;
@@ -445,6 +445,31 @@ $("aiToggle").onclick=async()=>{
   if(loaded)chatAdd("bot","🧠 IA locale prête. Je réponds maintenant avec le modèle sur ton appareil — rien ne sort du téléphone. Active la case « lire mes tâches » si tu veux des réponses basées sur tes données.");
 };
 $("aiCancel").onclick=()=>{TonDotAI.cancel();};
+async function runDiagnostic(){
+  const box=$("aiDiag");box.style.display="block";box.textContent="Diagnostic en cours…";
+  const d=await TonDotAI.diagnose();
+  const lines=[
+    "Contexte : "+d.contextLabel,
+    "Contexte sécurisé (HTTPS) : "+(d.secureContext?"oui":"non"),
+    "navigator.gpu : "+(d.gpuPresent?"présent":"absent"),
+    "Adaptateur graphique : "+(d.adapterOk?"accessible":"inaccessible")+(d.adapterInfo?" ("+d.adapterInfo+")":""),
+    "shader-f16 : "+(d.f16?"oui":"non"),
+    "Mémoire appareil (deviceMemory) : "+(d.deviceMemory?("environ "+d.deviceMemory+" Go"):"non exposée par ce navigateur"),
+    "Stockage du site : "+(d.storageEstimate?("utilisé "+Math.round(d.storageEstimate.usage/1048576)+" Mo / quota "+Math.round(d.storageEstimate.quota/1048576)+" Mo"):"non mesurable"),
+    "Navigateur : "+d.userAgent
+  ];
+  if(d.reason)lines.push("Conclusion : "+d.reason);
+  else lines.push("Conclusion : WebGPU prêt pour le modèle "+(d.f16?"q4f16":"q4f32")+".");
+  box.replaceChildren();
+  lines.forEach(l=>{const p=document.createElement("p");p.textContent=l;p.style.marginTop="4px";box.appendChild(p);});
+  $("aiSafariHelp").style.display=(d.context==="webview"||!d.gpuPresent)?"block":"none";
+  return d;
+}
+$("aiDiagBtn").onclick=runDiagnostic;
+$("aiCopyLink").onclick=async()=>{
+  try{await navigator.clipboard.writeText("https://berry93400.github.io/TON-DON/");$("aiStatus").textContent="📋 Lien copié : colle-le dans Safari.";}
+  catch(e){$("aiStatus").textContent="Copie impossible ici : tape berry93400.github.io/TON-DON dans Safari.";}
+};
 $("aiDelete").onclick=async()=>{
   if(!confirm("Supprimer le modèle téléchargé de cet appareil ?\n\nIl faudra le retélécharger (276 Mo) pour réactiver l'IA."))return;
   await TonDotAI.deleteModel();

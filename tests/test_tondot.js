@@ -60,7 +60,7 @@ t('URLs externes limitées aux origines modèle approuvées', !/https?:\/\//.tes
   t('aucun eval', !/eval\(|new Function/.test(js));
   t('affichage en textContent', js.includes('textContent'));
   t('SW même origine uniquement', sw.includes('self.location.origin'));
-  t('cache v6', sw.includes('tondot-v6'));
+  t('cache v7', sw.includes('tondot-v7'));
 const ai=fs.readFileSync(path.join(__dirname,'..','ai.js'),'utf8');
 t('modèle exact Qwen2.5-0.5B q4f16', ai.includes('Qwen2.5-0.5B-Instruct-q4f16_1-MLC'));
 t('WebLLM épinglé 0.2.89', ai.includes('@mlc-ai/web-llm@0.2.89'));
@@ -71,6 +71,8 @@ t('actions IA confirmées', js.includes('Créer ces tâches dans TON-DOT'));
 t('contexte IA sous consentement', js.includes('aiDataConsent'));
 t('CSP origines modèle limitées', html.includes('https://huggingface.co')&&html.includes('https://raw.githubusercontent.com')&&html.includes("'wasm-unsafe-eval'"));
 t('aucune clé API', !/api[_-]?key/i.test(js+ai));
+t('diagnostic WebGPU présent', ai.includes('classifyContext')&&ai.includes('diagnose'));
+t('fallback q4f32', ai.includes('q4f32_1-MLC'));
   t('toutes les vues présentes', ['accueil','actions','projets','notes','assistant','historique','reglages'].every(v=>html.includes('view-'+v)));
   t('assistant local sans IA externe', js.includes('assistantReply')&&!/api\.|openai|anthropic/i.test(js));
   console.log('\nRésultat : '+pass+' réussis, '+fail+' échoués');
