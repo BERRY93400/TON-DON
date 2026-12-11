@@ -140,7 +140,7 @@ window.TonDotAI = (function () {
     activeModelId = (gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID;
     try {
       lastStage = "vérification réseau";
-      setStatus("loading", "Vérification de l'accès aux fichiers du modèle…");
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v20)");
       const pf = await preflight();
       if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
       lastStage = "chargement du moteur WebLLM";
