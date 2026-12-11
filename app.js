@@ -475,14 +475,17 @@ $("aiAutoTest").onclick=async()=>{
       const sentences=processed.split(/[.!?]+/).filter(s=>s.trim().length>2).length;
       const words=processed.toLowerCase().split(/\s+/).filter(Boolean);
       const fr=words.filter(w=>/^(je|tu|les|des|une|un|le|la|et|est|pour|avec|dans|sur|pas|que|qui|ton|tes|à|de|du|en|au|aux|ce|sont|peut|chaque|semaine|tâches|journée)$/.test(w)).length;
-      const okFr=processed.trim().length>0&&sentences<=3&&(words.length<8||fr/words.length>=0.08);
-      add(okFr,"7. Génération","français, non vide, 3 phrases max après post-traitement : "+(okFr?"oui":"à vérifier")+" · "+sentences+" phrase(s) · "+((Date.now()-t0)/1000).toFixed(1)+" s · "+(gs.ms?Math.round(gs.tokens/(gs.ms/1000))+" tokens/s":"?")+" · réponse : « "+processed+" »",processed);
+      const vouvoie=/\b(vous|votre|vos)\b/i.test(processed);
+      const orphanEnd=/(\d+[.)]|[-•*])\s*$/.test(processed.trim());
+      const repetition=/\b(\w+)(\s+\1\b)/i.test(processed);
+      const okFr=processed.trim().length>0&&sentences<=3&&(words.length<8||fr/words.length>=0.08)&&!vouvoie&&!orphanEnd&&!repetition;
+      add(okFr,"7. Génération","modèle "+TonDotAI.getModelLabel()+" · français, tutoiement, sans numéro orphelin ni répétition, 3 phrases max : "+(okFr?"oui":"à vérifier")+" · "+sentences+" phrase(s) · "+((Date.now()-t0)/1000).toFixed(1)+" s · "+(gs.ms?Math.round(gs.tokens/(gs.ms/1000))+" tokens/s":"?")+" · réponse : « "+processed+" »",processed);
     }else add(false,"7. Génération","non testée","moteur non prêt");
     let swCached=false;try{if(typeof window!=="undefined"&&"caches" in window){const keys=await window.caches.keys();swCached=keys.some(k=>k.startsWith("tondot-v"));}else if(navigator.serviceWorker){const reg=await navigator.serviceWorker.getRegistration();swCached=!!(reg&&reg.active);}}catch(e){}
     add(swCached&&mc.present,"8. Hors ligne","app en cache SW : "+(swCached?"oui":"non")+" · modèle rechargeable sans réseau : "+(mc.present?"oui":"non"));
   }catch(e){fails.push("Auto-test interrompu : "+(e&&e.message?e.message:e));}
   const passed=R.filter(l=>l.startsWith("✅")).length;
-  autoTestReport="TON-DOT Auto-test — "+new Date().toLocaleString("fr-FR")+"\n"+R.join("\n")+"\nSynthèse : "+passed+"/8 réussis"+(fails.length?"\nÉchecs :\n- "+fails.join("\n- "):"");
+  autoTestReport="TON-DOT Auto-test — "+new Date().toLocaleString("fr-FR")+"\nModèle actif : "+TonDotAI.getModelLabel()+"\n"+R.join("\n")+"\nSynthèse : "+passed+"/8 réussis"+(fails.length?"\nÉchecs :\n- "+fails.join("\n- "):"");
   out.textContent=autoTestReport;
   $("aiCopyReport").style.display="block";
 };
@@ -577,19 +580,29 @@ function proposeActionsFromAI(text,anchor){
 
 /* Post-traitement : tronque à 3 phrases (dernière fin de phrase complète). */
 function postProcessReply(reply){
-  const clean=(reply||"").trim();
+  let clean=(reply||"").trim();
   if(!clean)return "";
+  /* Tutoiement forcé. */
+  clean=clean.replace(/\bVous\b/g,"Tu").replace(/\bvous\b/g,"tu").replace(/\bVotre\b/g,"Ton").replace(/\bvotre\b/g,"ton").replace(/\bVos\b/g,"Tes").replace(/\bvos\b/g,"tes");
+  /* Répétitions de mots consécutifs. */
+  clean=clean.replace(/\b(\w+)(\s+\1\b)+/gi,"$1");
+  /* Tronque à 3 phrases sans couper une liste au milieu. */
   const parts=clean.match(/[^.!?…]+[.!?…]+["»)]?\s*/g)||[clean];
-  if(parts.length<=3)return clean;
-  return parts.slice(0,3).join("").trim();
+  if(parts.length>3)clean=parts.slice(0,3).join("").trim();
+  /* Supprime toute fin orpheline : numéro ou puce seuls, ligne de liste incomplète. */
+  clean=clean.replace(/(\n|^)\s*(\d+[.)]|[-•*])\s*$/g,"").trim();
+  clean=clean.replace(/\s*\d+[.)]\s*$/,"").trim();
+  clean=clean.replace(/[:：]\s*$/,".").trim();
+  return clean;
 }
 async function chatSendAI(v){
-  const sys="Tu es l'assistant de TON-DOT. Réponds toujours en français, en 1 à 3 phrases courtes et simples. N'invente jamais d'informations. Si le message est une salutation, salue brièvement et propose ton aide pour les tâches. Utilise uniquement les tâches fournies si elles sont données. Si tu ne sais pas, dis-le. Réponds en 3 phrases maximum. Phrases courtes, vocabulaire simple, conseils concrets en liste numérotée si on demande de l'organisation. Pas de généralités."+aiContext();
+  const sys="Tu es l'assistant de TON-DOT. Tutoie toujours l'utilisateur (tu, ton, ta, tes), jamais vous. Réponds en français simple, 3 phrases maximum, avec des conseils concrets. Base-toi uniquement sur les tâches fournies. Si tu ne sais pas, dis-le en une phrase. Termine par une phrase complète."+aiContext();
+  const examples=[{role:"user",content:"Comment je m'organise demain ?"},{role:"assistant",content:"Choisis ta tâche la plus importante et bloque 30 minutes pour elle dès le matin. Ensuite, coche-la quand elle est finie et passe à la suivante."},{role:"user",content:"Je suis débordé, je fais quoi ?"},{role:"assistant",content:"Respire et note tes trois tâches urgentes. Commence par la plus courte pour retrouver ton élan."}];
   aiHistory.push({role:"user",content:v});
   const bubble=chatAdd("bot","…");
   $("aiCancel").style.display="block";
   try{
-    const reply=await TonDotAI.generate([{role:"system",content:sys}].concat(aiHistory.slice(-6)),(partial)=>{
+    const reply=await TonDotAI.generate([{role:"system",content:sys}].concat(examples).concat(aiHistory.slice(-6)),(partial)=>{
       bubble.textContent=partial;$("chatLog").scrollTop=$("chatLog").scrollHeight;
     });
     /* Filtre qualité : réponse vide, répétitive ou non française → assistant à règles. */
@@ -604,6 +617,9 @@ async function chatSendAI(v){
       return;
     }
     bubble.textContent=clean;
+    const cp=document.createElement("button");cp.className="btn small";cp.textContent="📋 Copier";
+    cp.onclick=async()=>{try{await navigator.clipboard.writeText(clean);cp.textContent="✅ Copié";setTimeout(()=>cp.textContent="📋 Copier",1500);}catch(e){}};
+    bubble.after(cp);
     aiHistory.push({role:"assistant",content:clean});
     proposeActionsFromAI(reply,bubble);
   }catch(e){
@@ -857,6 +873,14 @@ $("importFile").addEventListener("change",e=>{
 function renderAll(){renderDashboard();renderTasks();renderProjects();renderNotes();renderStats();renderCalendar();renderHistory();checkReminders();}
 applyTheme();
 renderAction();renderProfile();renderAll();
+/* Rechargement automatique du modèle mémorisé si déjà téléchargé. */
+(async()=>{try{
+  await TonDotAI.pickDefaultModel();
+  const q=$("aiQuality");if(q)q.checked=TonDotAI.isQuality();
+  const mc=await TonDotAI.getModelCacheInfo();
+  const gpu=await TonDotAI.diagnose();
+  if(mc.present&&gpu.adapterOk){const ok=await TonDotAI.load();if(ok)chatAdd("bot","🧠 IA locale rechargée automatiquement ("+TonDotAI.getModelLabel()+"). Pose-moi une question libre, ou dis « aide ».");}
+}catch(e){}})();
 if(!state.profile.onboarded){chatAdd("bot","Bienvenue 👋 Commence par remplir ton profil dans Réglages, puis définis ton action du jour dans l'Accueil. Dis « aide » pour découvrir mes commandes.");}
 else chatAdd("bot","Bonjour"+(state.profile.name?" "+state.profile.name:"")+" 👋 Dis « résumé » pour ton point du jour, ou « aide » pour mes commandes.");
 setInterval(checkReminders,60000);

@@ -185,6 +185,23 @@ window.TonDotAI = (function () {
   };
   let modelKey = "std";
   try { if (localStorage.getItem("tondot-quality") === "1") modelKey = "quality"; } catch (e) {}
+  /* Par défaut : le 1,5 Md devient le modèle actif s'il est déjà téléchargé. */
+  async function pickDefaultModel() {
+    try {
+      const root = await navigator.storage.getDirectory();
+      const dir = await root.getDirectoryHandle(MODELS.quality.dir);
+      let complete = 0;
+      for (const [name, size] of MODELS.quality.files) {
+        try { const f = await (await dir.getFileHandle(name)).getFile(); if (f.size === size) complete++; } catch (e) {}
+      }
+      if (complete === MODELS.quality.files.length && localStorage.getItem("tondot-quality") !== "0") {
+        modelKey = "quality";
+        try { localStorage.setItem("tondot-quality", "1"); } catch (e) {}
+        logStep("Modèle par défaut : 1,5 Md (déjà téléchargé)");
+      }
+    } catch (e) {}
+    return modelKey;
+  }
   function activeModel() { return MODELS[modelKey]; }
   function fileUrl(name) {
     if (name.endsWith(".wasm")) return "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/" + name;
@@ -291,7 +308,7 @@ window.TonDotAI = (function () {
     activeModelId = modelKey === "quality" ? MODELS.quality.id : ((gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID);
     try {
       lastStage = "vérification réseau";
-      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v37)");
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v40)");
       const pf = await preflight();
       if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
       lastStage = "chargement du moteur WebLLM";
@@ -360,7 +377,7 @@ window.TonDotAI = (function () {
     } catch (e) {
       engine = null;
       if (modelKey === "quality") {
-        logStep("✗ Mode qualité en échec : bascule automatique sur le modèle 0,5 Md");
+        logStep("✗ Le modèle 1,5 Md a échoué : retour automatique au modèle 0,5 Md, plus léger."); setStatus("loading", "Le modèle 1,5 Md a échoué : retour automatique au modèle 0,5 Md…");
         modelKey = "std";
         try { localStorage.setItem("tondot-quality", "0"); } catch (err) {}
         const tgl = typeof document !== "undefined" && document.getElementById("aiQuality");
@@ -453,6 +470,8 @@ window.TonDotAI = (function () {
     getJournal: function () { return journal.slice(); },
     setQuality: function (on) { modelKey = on ? "quality" : "std"; try { localStorage.setItem("tondot-quality", on ? "1" : "0"); } catch (e) {} },
     isQuality: function () { return modelKey === "quality"; },
+    getModelLabel: function () { return modelKey === "quality" ? "1,5B" : "0,5B"; },
+    pickDefaultModel: pickDefaultModel,
     isGenerating: function () { return generating; },
     setOnStatus: function (fn) { onStatus = fn; },
     classifyContext: classifyContext, diagnose: diagnose,
