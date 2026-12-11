@@ -219,7 +219,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
 <section class="view" id="view-assistant" style="display:none">
   <section class="card">
     <h2>🧠 IA locale (modèle sur l'appareil)</h2>
-    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v34 · build 2026-12-11 23:36</p>
+    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v35 · build 2026-12-11 23:39</p>
     <p class="empty" id="aiStorage" style="margin-top:2px">Stockage : —</p>
     <p class="empty" id="aiWebgpu" style="margin-top:2px">WebGPU : vérification…</p>
     <div id="aiJournal" class="empty" style="margin-top:6px;white-space:pre-line;font-size:12px;min-height:18px"></div>
@@ -651,7 +651,7 @@ window.TonDotAI = (function () {
     activeModelId = modelKey === "quality" ? MODELS.quality.id : ((gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID);
     try {
       lastStage = "vérification réseau";
-      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v34)");
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v35)");
       const pf = await preflight();
       if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
       lastStage = "chargement du moteur WebLLM";
@@ -1181,6 +1181,7 @@ function assistantReply(raw){
   const late=open.filter(t=>t.due&&t.due<dayKey);
   const cs=computeStats(state.history,dayKey);
   let m;
+  if(/(organiser|organise|planifier|planifie|semaine)/.test(msg))return organizeReply();
   if(/^(slt|salut|bonjour|bonsoir|hello|coucou|yo|hey)\b/.test(msg.trim())){
     return "Salut "+(state.profile&&state.profile.name?state.profile.name:"")+" ! Je peux t'aider avec tes tâches : dis « résumé », « priorités », « programme de demain », ou pose-moi une question libre si l'IA locale est activée.";
   }

@@ -354,6 +354,7 @@ function assistantReply(raw){
   const late=open.filter(t=>t.due&&t.due<dayKey);
   const cs=computeStats(state.history,dayKey);
   let m;
+  if(/(organiser|organise|planifier|planifie|semaine)/.test(msg))return organizeReply();
   if(/^(slt|salut|bonjour|bonsoir|hello|coucou|yo|hey)\b/.test(msg.trim())){
     return "Salut "+(state.profile&&state.profile.name?state.profile.name:"")+" ! Je peux t'aider avec tes tâches : dis « résumé », « priorités », « programme de demain », ou pose-moi une question libre si l'IA locale est activée.";
   }
