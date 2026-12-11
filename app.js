@@ -442,6 +442,48 @@ $("aiQuality").onchange=async()=>{
   if(TonDotAI.getStatus()==="ready"||TonDotAI.getStatus()==="loading")await TonDotAI.unload();
   chatAdd("bot",on?"Mode qualité activé : le prochain chargement utilisera le modèle 1,5 Md.":"Mode qualité désactivé : modèle 0,5 Md.");
 };
+let autoTestReport="";
+$("aiAutoTest").onclick=async()=>{
+  const out=$("aiAutoTestOut");out.style.display="block";out.textContent="Auto-test en cours…";
+  const R=[];const fails=[];
+  const add=(ok,label,val,err)=>{R.push((ok?"✅ ":"❌ ")+label+" : "+val);if(!ok)fails.push(label+" : "+(err||val));};
+  try{
+    const ver=$("aiVersion").textContent.replace("Version : ","");
+    const vnum=(ver.match(/v(\d+)/)||[])[1];
+    let swOk=false,swInfo="aucun cache service worker";
+    try{const keys=await caches.keys();const mine=keys.filter(k=>k.startsWith("tondot-v"));swOk=mine.includes("tondot-v"+vnum);swInfo=mine.join(", ")||swInfo;}catch(e){swInfo=e.message;}
+    add(swOk,"1. Version",ver+" · SW : "+swInfo);
+    const d=await TonDotAI.diagnose();
+    add(!!d.adapterOk,"2. WebGPU","gpu "+(d.gpuPresent?"présent":"absent")+" · adaptateur "+(d.adapterOk?"OK":"échec")+" · shader-f16 "+(d.f16?"oui":"non")+" · maxBufferSize "+(d.limits?Math.round(d.limits.maxBufferSize/1048576)+" Mo":"?"),d.reason);
+    add(TonDotAI.getBackend()!=="—"||d.storageEstimate!==null,"3. Stockage","backend "+TonDotAI.getBackend()+" · persistant "+(d.persisted===null?"?":(d.persisted?"oui":"non"))+" · "+(d.storageEstimate?Math.round(d.storageEstimate.usage/1048576)+" Mo / "+Math.round(d.storageEstimate.quota/1048576)+" Mo":"non mesurable"));
+    const mc=await TonDotAI.getModelCacheInfo();
+    add(mc.present,"4. Modèle en cache",(mc.present?"présent":"incomplet")+" · "+Math.round(mc.bytes/1048576)+" Mo · "+mc.complete+"/"+mc.total+" fichiers complets");
+    const ls=TonDotAI.getLoadStats();
+    add(TonDotAI.getStatus()==="ready","5. Moteur","état "+TonDotAI.getStatus()+" · chargement "+(ls.ms?(ls.ms/1000).toFixed(1)+" s":"non mesuré")+" · "+(ls.fromCache?"depuis le stockage":"téléchargé"),"moteur non prêt (active l'IA locale puis relance l'auto-test)");
+    const greet=assistantReply("Slt");
+    add(/salut/i.test(greet),"6. Routage","« Slt » → assistant à règles : « "+greet.slice(0,60)+"… »");
+    if(TonDotAI.getStatus()==="ready"){
+      const t0=Date.now();
+      const reply=await TonDotAI.generate([{role:"system",content:"Tu es l'assistant de TON-DOT. Réponds toujours en français, en 1 à 3 phrases courtes et simples. N'invente jamais d'informations. Si tu ne sais pas, dis-le."},{role:"user",content:"Comment organiser ma semaine ?"}]);
+      const gs=TonDotAI.getGenStats();
+      const sentences=reply.split(/[.!?]+/).filter(s=>s.trim().length>2).length;
+      const words=reply.toLowerCase().split(/\s+/).filter(Boolean);
+      const fr=words.filter(w=>/^(je|tu|les|des|une|un|le|la|et|est|pour|avec|dans|sur|pas|que|qui|ton|tes|à|de|du|en|au|aux|ce|sont|peut|chaque|semaine|tâches|journée)$/.test(w)).length;
+      const okFr=reply.trim().length>0&&sentences<=3&&(words.length<8||fr/words.length>=0.08);
+      add(okFr,"7. Génération","français "+(okFr?"oui":"à vérifier")+" · "+sentences+" phrase(s) · "+((Date.now()-t0)/1000).toFixed(1)+" s · "+(gs.ms?Math.round(gs.tokens/(gs.ms/1000))+" tokens/s":"?")+" · « "+reply.slice(0,80)+"… »",reply);
+    }else add(false,"7. Génération","non testée","moteur non prêt");
+    let swCached=false;try{const keys=await caches.keys();swCached=keys.some(k=>k.startsWith("tondot-v"));}catch(e){}
+    add(swCached&&mc.present,"8. Hors ligne","app en cache SW : "+(swCached?"oui":"non")+" · modèle rechargeable sans réseau : "+(mc.present?"oui":"non"));
+  }catch(e){fails.push("Auto-test interrompu : "+(e&&e.message?e.message:e));}
+  const passed=R.filter(l=>l.startsWith("✅")).length;
+  autoTestReport="TON-DOT Auto-test — "+new Date().toLocaleString("fr-FR")+"\n"+R.join("\n")+"\nSynthèse : "+passed+"/8 réussis"+(fails.length?"\nÉchecs :\n- "+fails.join("\n- "):"");
+  out.textContent=autoTestReport;
+  $("aiCopyReport").style.display="block";
+};
+$("aiCopyReport").onclick=async()=>{
+  try{await navigator.clipboard.writeText(autoTestReport);$("aiCopyReport").textContent="✅ Rapport copié";}catch(e){$("aiCopyReport").textContent="Copie impossible";}
+  setTimeout(()=>$("aiCopyReport").textContent="📋 Copier le rapport",2000);
+};
 $("aiCopyJournal").onclick=async()=>{
   const txt=($("aiVersion").textContent+"\n"+$("aiStorage").textContent+"\n"+$("aiWebgpu").textContent+"\n"+TonDotAI.getJournal().join("\n"));
   try{await navigator.clipboard.writeText(txt);$("aiCopyJournal").textContent="✅ Journal copié";}catch(e){$("aiCopyJournal").textContent="Copie impossible dans ce navigateur";}

@@ -26,6 +26,8 @@ window.TonDotAI = (function () {
     if (el) el.textContent = "Stockage : " + text;
   }
   let usedBackend = "—";
+  let loadStats = { ms: 0, fromCache: false };
+  let lastGenStats = { tokens: 0, ms: 0 };
   function setWebgpuLine(ok, f16) {
     const el = typeof document !== "undefined" && document.getElementById("aiWebgpu");
     if (el) el.textContent = ok ? ("WebGPU : OK · shader-f16 : " + (f16 === false ? "non" : "oui")) : "WebGPU : indisponible";
@@ -245,18 +247,20 @@ window.TonDotAI = (function () {
       }
       done += size;
     }
+    loadStats.fromCache = !downloadedAny;
     if (!downloadedAny) logStep("✓ Chargé depuis le stockage (aucun téléchargement)");
     return true;
   }
 
   async function load(progressCb) {
     if (status === "ready" && engine) return true;
+    const loadStart = Date.now();
     const gpu = await checkWebGPU();
     if (!gpu.ok) { setStatus("unavailable", gpu.reason); return false; }
     activeModelId = modelKey === "quality" ? MODELS.quality.id : ((gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID);
     try {
       lastStage = "vérification réseau";
-      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v26)");
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v27)");
       const pf = await preflight();
       if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
       lastStage = "chargement du moteur WebLLM";
@@ -308,6 +312,7 @@ window.TonDotAI = (function () {
         if (engine) { usedBackend = backend; break; }
       }
       if (!engine) throw lastErr || new Error("Chargement impossible");
+      loadStats.ms = Date.now() - loadStart;
       setStorageLine(usedBackend); setWebgpuLine(true);
       setStatus("ready", "IA locale prête — modèle sur l'appareil, aucune donnée transmise.");
       return true;
@@ -374,10 +379,13 @@ window.TonDotAI = (function () {
       const stream = await engine.chat.completions.create({
         messages: messages, stream: true, temperature: 0.3, top_p: 0.9, max_tokens: 200, repetition_penalty: 1.1
       });
+      const genStart = Date.now(); let tokenCount = 0;
       for await (const chunk of stream) {
         const delta = (chunk.choices && chunk.choices[0] && chunk.choices[0].delta && chunk.choices[0].delta.content) || "";
-        if (delta) { full += delta; if (onToken) onToken(full); }
+        if (delta) { tokenCount++; full += delta; if (onToken) onToken(full); }
+        if (chunk.usage && chunk.usage.completion_tokens) tokenCount = chunk.usage.completion_tokens;
       }
+      lastGenStats = { tokens: tokenCount, ms: Date.now() - genStart };
       return full;
     } finally { generating = false; }
   }
@@ -386,6 +394,20 @@ window.TonDotAI = (function () {
     MODEL_ID: MODEL_ID, MODEL_SIZE_MB: MODEL_SIZE_MB, VRAM_MB: VRAM_MB, WEBLLM_URL: WEBLLM_URL,
     getStatus: function () { return status; },
     getBackend: function () { return usedBackend; },
+    getLoadStats: function () { return loadStats; },
+    getGenStats: function () { return lastGenStats; },
+    getModelCacheInfo: async function () {
+      const model = activeModel();
+      let complete = 0, bytes = 0;
+      try {
+        const root = await navigator.storage.getDirectory();
+        const dir = await root.getDirectoryHandle(model.dir);
+        for (const [name, size] of model.files) {
+          try { const f = await (await dir.getFileHandle(name)).getFile(); if (f.size === size) { complete++; bytes += f.size; } } catch (e) {}
+        }
+      } catch (e) {}
+      return { complete: complete, total: model.files.length, bytes: bytes, present: complete === model.files.length };
+    },
     getJournal: function () { return journal.slice(); },
     setQuality: function (on) { modelKey = on ? "quality" : "std"; try { localStorage.setItem("tondot-quality", on ? "1" : "0"); } catch (e) {} },
     isQuality: function () { return modelKey === "quality"; },
