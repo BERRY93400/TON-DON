@@ -13,6 +13,18 @@ window.TonDotAI = (function () {
   let onStatus = function () {};
 
   function setStatus(s, detail) { status = s; onStatus(s, detail || ""); }
+  /* Journal visible des 10 dernières étapes + ligne stockage en direct. */
+  const journal = [];
+  function logStep(text) {
+    journal.push(text);
+    while (journal.length > 10) journal.shift();
+    const el = typeof document !== "undefined" && document.getElementById("aiJournal");
+    if (el) el.textContent = journal.join("\n");
+  }
+  function setStorageLine(text) {
+    const el = typeof document !== "undefined" && document.getElementById("aiStorage");
+    if (el) el.textContent = "Stockage : " + text;
+  }
   function webgpuAvailable() { return typeof navigator !== "undefined" && "gpu" in navigator; }
 
   /* Classification du contexte de navigation (fonction pure, testable) */
@@ -161,7 +173,8 @@ window.TonDotAI = (function () {
       const handle = await dir.getFileHandle(name, { create: true });
       let existing = 0;
       try { existing = (await handle.getFile()).size; } catch (e) {}
-      if (existing === size) { done += size; continue; }
+      if (existing === size) { logStep("✓ " + name + " déjà complet (" + size + "/" + size + " octets)"); done += size; continue; }
+      setStorageLine("OPFS (tondot-model) — " + name);
       if (existing > size) { const w = await handle.createWritable(); await w.truncate(0); await w.close(); existing = 0; }
       let offset = existing;
       const CHUNK = 8 * 1024 * 1024;
@@ -177,13 +190,15 @@ window.TonDotAI = (function () {
             const w = await handle.createWritable({ keepExistingData: true });
             await w.seek(offset); await w.write(buf); await w.close();
             offset += buf.byteLength; ok = true;
-          } catch (e) { lastErr = e; await sleep(1000 * attempt); }
+          } catch (e) { lastErr = e; logStep("✗ " + name + " essai " + attempt + " à " + offset + "/" + size + " octets : " + (e && e.name ? e.name + " — " : "") + (e && e.message ? e.message : e)); await sleep(1000 * attempt); }
         }
         if (!ok) throw new Error("Téléchargement bloqué sur " + name + " à " + Math.round(offset / 1048576) + " Mo : " + (lastErr && lastErr.message ? lastErr.message : lastErr));
+        logStep("↓ " + name + " : " + offset + "/" + size + " octets");
         const pct = Math.round(((done + offset) / total) * 100);
         setStatus("loading", "Téléchargement du modèle : " + name + " — " + pct + " % (stockage OPFS, correctif v22)");
         if (progressCb) progressCb(pct, name);
       }
+      logStep("✓ " + name + " téléchargé et vérifié (" + size + " octets)");
       const finalSize = (await handle.getFile()).size;
       if (finalSize !== size) {
         const w = await handle.createWritable(); await w.truncate(0); await w.close();
@@ -201,7 +216,7 @@ window.TonDotAI = (function () {
     activeModelId = (gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID;
     try {
       lastStage = "vérification réseau";
-      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v22)");
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v23)");
       const pf = await preflight();
       if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
       lastStage = "chargement du moteur WebLLM";
@@ -234,7 +249,9 @@ window.TonDotAI = (function () {
         engine = await webllm.CreateWebWorkerMLCEngine(worker, activeModelId, {
           appConfig: appConfigW, initProgressCallback: progress("opfs-worker", 1)
         }, { context_window_size: 1024 });
-      } catch (e) { lastErr = e; engine = null; }
+        logStep("✓ Moteur démarré (worker + OPFS)");
+        setStorageLine("OPFS via worker");
+      } catch (e) { lastErr = e; engine = null; logStep("✗ Worker : " + (e && e.name ? e.name + " — " : "") + (e && e.message ? e.message : e)); }
       for (const backend of backends) {
         for (let attempt = 1; attempt <= 2 && !engine; attempt++) {
           try {
@@ -244,6 +261,7 @@ window.TonDotAI = (function () {
             }, { context_window_size: 1024 });
           } catch (e) {
             lastErr = e; engine = null;
+            logStep("✗ Moteur " + backend + " essai " + attempt + " : " + (e && e.name ? e.name + " — " : "") + (e && e.message ? e.message : e));
             if (!/failed to store|load failed|failed to fetch|quota|network|opfs/i.test((e && e.message) || "")) throw e;
           }
         }
