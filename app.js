@@ -428,6 +428,7 @@ function aiStatusUI(s,detail){
   $("aiStatus").textContent=(icons[s]||"⚪")+" "+(detail||s);
   $("aiToggle").textContent=(s==="ready"||s==="loading")?"Désactiver l'IA locale":(s==="error"?"Réessayer le chargement":"Activer l'IA locale");
   $("aiProgressWrap").style.display=s==="loading"?"block":"none";
+  if(s==="ready"||s==="loading")$("aiSafariHelp").style.display="none";
   $("aiCancel").style.display=TonDotAI.isGenerating()?"block":"none";
 }
 if(window.TonDotAI){TonDotAI.setOnStatus(aiStatusUI);}
