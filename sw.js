@@ -1,5 +1,5 @@
-const CACHE = "tondot-v12";
-const ASSETS = ["./", "index.html", "style.css", "app.js", "ai.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+const CACHE = "tondot-v13";
+const ASSETS = ["./", "index.html", "style.css", "app.js", "ai.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "assets/accueil.jpg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)));
