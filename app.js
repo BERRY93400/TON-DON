@@ -426,7 +426,7 @@ let aiHistory=[];
 function aiStatusUI(s,detail){
   const icons={off:"⚪",loading:"🟡",ready:"🟢",unavailable:"🔴",error:"🔴"};
   $("aiStatus").textContent=(icons[s]||"⚪")+" "+(detail||s);
-  $("aiToggle").textContent=(s==="ready"||s==="loading")?"Désactiver l'IA locale":"Activer l'IA locale";
+  $("aiToggle").textContent=(s==="ready"||s==="loading")?"Désactiver l'IA locale":(s==="error"?"Réessayer le chargement":"Activer l'IA locale");
   $("aiProgressWrap").style.display=s==="loading"?"block":"none";
   $("aiCancel").style.display=TonDotAI.isGenerating()?"block":"none";
 }

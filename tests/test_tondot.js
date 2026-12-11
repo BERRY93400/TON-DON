@@ -54,13 +54,13 @@ t('null refusé', validBackup(null)===false);
   // Sécurité statique
   t('CSP stricte présente', html.includes("script-src 'self'"));
   t('aucun appel réseau applicatif', !/XMLHttpRequest|WebSocket|sendBeacon/.test(js));
-  const allowed=['https://cdn.jsdelivr.net','https://huggingface.co','https://cdn-lfs.huggingface.co','https://cas-bridge.xethub.hf.co','https://raw.githubusercontent.com','https://berry93400.github.io'];
+  const allowed=['https://cdn.jsdelivr.net','https://huggingface.co','https://cdn-lfs.huggingface.co','https://cas-bridge.xethub.hf.co','https://*.xethub.hf.co','https://raw.githubusercontent.com','https://berry93400.github.io'];
 let scrubbed=js+html; allowed.forEach(u=>{scrubbed=scrubbed.split(u).join('');});
 t('URLs externes limitées aux origines modèle approuvées', !/https?:\/\//.test(scrubbed));
   t('aucun eval', !/eval\(|new Function/.test(js));
   t('affichage en textContent', js.includes('textContent'));
   t('SW même origine uniquement', sw.includes('self.location.origin'));
-  t('cache v7', sw.includes('tondot-v17'));
+  t('cache v7', sw.includes('tondot-v18'));
 const ai=fs.readFileSync(path.join(__dirname,'..','ai.js'),'utf8');
 t('modèle exact Qwen2.5-0.5B q4f16', ai.includes('Qwen2.5-0.5B-Instruct-q4f16_1-MLC'));
 t('WebLLM épinglé 0.2.89', ai.includes('@mlc-ai/web-llm@0.2.89'));

@@ -101,26 +101,70 @@ window.TonDotAI = (function () {
   }
 
   let activeModelId = MODEL_ID;
+  let lastStage = "";
+  let lastProgressText = "";
+
+  /* Pré-vérification réseau : distingue un blocage CSP/réseau d'un échec mémoire.
+     Ne télécharge que deux petits fichiers publics du modèle (aucune donnée personnelle). */
+  async function preflight() {
+    const checks = [
+      { label: "configuration du modèle (Hugging Face)", url: "https://huggingface.co/mlc-ai/" + activeModelId + "/resolve/main/mlc-chat-config.json" },
+      { label: "bibliothèque WebGPU (GitHub)", url: "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/Qwen2-0.5B-Instruct-q4f16_1_cs1k-webgpu.wasm" }
+    ];
+    for (const c of checks) {
+      try {
+        const r = await fetch(c.url, { method: "GET", cache: "no-store" });
+        if (!r.ok) return { ok: false, detail: c.label + " : réponse HTTP " + r.status };
+        if (r.body && r.body.cancel) { try { await r.body.cancel(); } catch (e) {} }
+      } catch (e) {
+        return { ok: false, detail: c.label + " : " + (e && e.message ? e.message : e) + " (réseau, CORS ou CSP)" };
+      }
+    }
+    return { ok: true };
+  }
+
+  function explainError(e) {
+    const msg = (e && e.message) ? e.message : String(e);
+    const name = (e && e.name) ? e.name : "";
+    let hint = "";
+    if (/quota|QuotaExceeded/i.test(msg + name)) hint = " Stockage du navigateur plein : libère de l'espace ou supprime le modèle partiel (bouton « Supprimer le modèle ») puis réessaie.";
+    else if (/load failed|failed to fetch|network/i.test(msg)) hint = " Échec réseau pendant le téléchargement (276 Mo) : réessaie en Wi-Fi stable, écran allumé, sans quitter la page.";
+    else if (/memory|out of memory|allocation/i.test(msg)) hint = " Mémoire insuffisante pendant le chargement : ferme les autres onglets/applications puis réessaie.";
+    return "Étape « " + lastStage + " » — " + (name ? name + " : " : "") + msg + "." + hint + " L'assistant à règles reste actif ; touche « Réessayer » pour relancer.";
+  }
+
   async function load(progressCb) {
     if (status === "ready" && engine) return true;
     const gpu = await checkWebGPU();
     if (!gpu.ok) { setStatus("unavailable", gpu.reason); return false; }
     activeModelId = (gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID;
-    setStatus("loading", "Chargement du moteur WebLLM…");
     try {
+      lastStage = "vérification réseau";
+      setStatus("loading", "Vérification de l'accès aux fichiers du modèle…");
+      const pf = await preflight();
+      if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
+      lastStage = "chargement du moteur WebLLM";
+      setStatus("loading", "Chargement du moteur WebLLM…");
       const webllm = await import(WEBLLM_URL);
+      lastStage = "téléchargement et compilation du modèle";
+      /* cacheBackend "indexeddb" : sur iOS/Safari, le Cache API a un quota
+         trop faible pour les 276 Mo du modèle (échec « Load failed ») ;
+         IndexedDB dispose d'un quota bien supérieur. */
+      const appConfig = Object.assign({}, webllm.prebuiltAppConfig, { cacheBackend: "indexeddb" });
       engine = await webllm.CreateMLCEngine(activeModelId, {
+        appConfig: appConfig,
         initProgressCallback: function (p) {
           const pct = Math.round((p.progress || 0) * 100);
+          lastProgressText = p.text || "";
           setStatus("loading", (p.text || "Chargement du modèle…") + " (" + pct + " %)");
           if (progressCb) progressCb(pct, p.text || "");
         }
-      });
+      }, { context_window_size: 1024 });
       setStatus("ready", "IA locale prête — modèle sur l'appareil, aucune donnée transmise.");
       return true;
     } catch (e) {
       engine = null;
-      setStatus("error", "Échec du chargement : " + (e && e.message ? e.message : e) + " L'assistant à règles reste actif.");
+      setStatus("error", "Échec du chargement. " + explainError(e));
       return false;
     }
   }
@@ -140,7 +184,18 @@ window.TonDotAI = (function () {
         if (k.toLowerCase().includes("webllm")) { if (await caches.delete(k)) removed++; }
       }
     } catch (e) {}
-    setStatus("off", removed ? "Modèle supprimé de l'appareil (" + removed + " cache(s) effacé(s))." : "Aucun modèle en cache à supprimer.");
+    try {
+      if (indexedDB && indexedDB.databases) {
+        const dbs = await indexedDB.databases();
+        for (const db of dbs) {
+          if (db && db.name && /webllm|mlc/i.test(db.name)) {
+            await new Promise(function (res) { const r = indexedDB.deleteDatabase(db.name); r.onsuccess = r.onerror = r.onblocked = function () { res(); }; });
+            removed++;
+          }
+        }
+      }
+    } catch (e) {}
+    setStatus("off", removed ? "Modèle supprimé de l'appareil (" + removed + " stockage(s) effacé(s))." : "Aucun modèle en cache à supprimer.");
     return removed;
   }
 
