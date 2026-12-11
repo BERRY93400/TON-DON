@@ -202,6 +202,10 @@ window.TonDotAI = (function () {
   async function waitVisible() { while (pageHidden) await sleep(500); }
   const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 
+  /* Téléchargement simple (méthode v23) : fetch(url) sans en-tête personnalisé,
+     lecture en streaming (response.body.getReader()), écriture OPFS par blocs.
+     Aucune requête Range. Replis : fetch CORS sans cache ni référent, puis
+     diagnostic complet si la requête est refusée avant toute réponse. */
   async function downloadModelFiles(progressCb) {
     const model = activeModel();
     const total = model.files.reduce(function (a, f) { return a + f[1]; }, 0);
@@ -213,38 +217,45 @@ window.TonDotAI = (function () {
       let existing = 0;
       try { existing = (await handle.getFile()).size; } catch (e) {}
       if (existing === size) { logStep("✓ " + name + " déjà complet (" + size + "/" + size + " octets)"); done += size; continue; }
-      setStorageLine("OPFS (tondot-model) — " + name);
-      if (existing > size) { const w = await handle.createWritable(); await w.truncate(0); await w.close(); existing = 0; }
-      let offset = existing;
-      const CHUNK = 8 * 1024 * 1024;
-      while (offset < size) {
-        await waitVisible();
-        downloadedAny = true;
-        const end = Math.min(offset + CHUNK, size) - 1;
-        let ok = false, lastErr = null;
+      setStorageLine("OPFS (" + model.dir + ") — " + name);
+      downloadedAny = true;
+      const url = fileUrl(name);
+      logStep("↓ " + name + " : URL demandée " + url);
+      let ok = false, lastErr = null;
+      const attempts = [
+        function () { return fetch(url); },
+        function () { return fetch(url, { mode: "cors", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" }); }
+      ];
+      for (let a = 0; a < attempts.length && !ok; a++) {
         for (let attempt = 1; attempt <= 3 && !ok; attempt++) {
           try {
-            const r = await fetch(fileUrl(name), { headers: { "Range": "bytes=" + offset + "-" + end } });
-            if (!r.ok && r.status !== 206) throw new Error("HTTP " + r.status);
-            const buf = await r.arrayBuffer();
-            if (buf.byteLength === 0) throw new Error("morceau vide");
-            const w = await handle.createWritable({ keepExistingData: true });
-            await w.seek(offset); await w.write(buf); await w.close();
-            offset += buf.byteLength; ok = true;
-          } catch (e) { lastErr = e; logStep("✗ " + name + " essai " + attempt + " à " + offset + "/" + size + " octets : " + (e && e.name ? e.name + " — " : "") + (e && e.message ? e.message : e)); await sleep(1000 * attempt); }
+            await waitVisible();
+            const r = await attempts[a]();
+            logStep("🔎 " + name + " : URL finale " + r.url.slice(0, 90) + " · status " + r.status + " · type " + r.type + " · longueur " + (r.headers.get("content-length") || "?") + " · accept-ranges " + (r.headers.get("accept-ranges") || "absent"));
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            const w = await handle.createWritable();
+            const reader = r.body.getReader();
+            let written = 0;
+            while (true) {
+              const { done: fin, value } = await reader.read();
+              if (fin) break;
+              await w.write(value); written += value.byteLength;
+              const pct = Math.round(((done + written) / total) * 100);
+              setStatus("loading", "Téléchargement du modèle : " + name + " — " + pct + " % (stockage OPFS, correctif v31)");
+              if (progressCb) progressCb(pct, name);
+            }
+            await w.close();
+            if (written !== size) throw new Error("taille reçue " + written + "/" + size + " octets");
+            ok = true;
+          } catch (e) {
+            lastErr = e;
+            logStep("✗ " + name + " essai " + attempt + " : " + (e && e.name ? e.name + " — " : "") + (e && e.message ? e.message : e) + (e && e.stack ? " | " + String(e.stack).slice(0, 200) : ""));
+            if (attempt < 3) await sleep(1000 * attempt);
+          }
         }
-        if (!ok) throw new Error("Téléchargement bloqué sur " + name + " à " + Math.round(offset / 1048576) + " Mo : " + (lastErr && lastErr.message ? lastErr.message : lastErr));
-        logStep("↓ " + name + " : " + offset + "/" + size + " octets");
-        const pct = Math.round(((done + offset) / total) * 100);
-        setStatus("loading", "Téléchargement du modèle : " + name + " — " + pct + " % (stockage OPFS, correctif v22)");
-        if (progressCb) progressCb(pct, name);
       }
+      if (!ok) throw new Error("Requête refusée avant toute réponse (réseau, CORS, VPN, relais privé iCloud ou bloqueur) — " + name + " : " + (lastErr && lastErr.name ? lastErr.name + " — " : "") + (lastErr && lastErr.message ? lastErr.message : lastErr) + (lastErr && lastErr.stack ? " | " + String(lastErr.stack).slice(0, 300) : ""));
       logStep("✓ " + name + " téléchargé et vérifié (" + size + " octets)");
-      const finalSize = (await handle.getFile()).size;
-      if (finalSize !== size) {
-        const w = await handle.createWritable(); await w.truncate(0); await w.close();
-        throw new Error("Fichier incomplet après téléchargement : " + name + " (" + finalSize + "/" + size + " octets). Relance le chargement, il reprendra proprement.");
-      }
       done += size;
     }
     loadStats.fromCache = !downloadedAny;
@@ -283,19 +294,19 @@ window.TonDotAI = (function () {
     activeModelId = modelKey === "quality" ? MODELS.quality.id : ((gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID);
     try {
       lastStage = "vérification réseau";
-      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v30)");
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v31)");
       const pf = await preflight();
       if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
       lastStage = "chargement du moteur WebLLM";
       setStatus("loading", "Chargement du moteur WebLLM…");
       const webllm = await import(WEBLLM_URL);
       try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
-      /* Chemin principal (méthode v23, inchangée) : le moteur WebLLM dans le
-         Web Worker télécharge et stocke lui-même les shards en flux (OPFS).
-         Le pré-téléchargement par morceaux Range n'intervient qu'en repli,
-         après un échec du chemin principal. */
-      await shardPreflightLog();
-      lastStage = "téléchargement et compilation du modèle (chemin principal)";
+      /* Méthode v23 : téléchargement simple en streaming vers OPFS (thread
+         principal, aucun en-tête personnalisé), puis moteur Web Worker qui
+         lit les fichiers localement via le service worker. */
+      lastStage = "téléchargement du modèle (fetch simple, streaming)";
+      await downloadModelFiles(progressCb);
+      lastStage = "compilation du modèle";
       const backends = ["opfs", "indexeddb", "cache"];
       let lastErr = null;
       engine = null;
@@ -335,12 +346,8 @@ window.TonDotAI = (function () {
         if (engine) { usedBackend = backend; break; }
       }
       if (!engine) {
-        /* Repli uniquement après échec du chemin principal : pré-téléchargement
-           par morceaux Range de 8 Mo vers OPFS, service local par le SW. */
-        logStep("↪ Chemin principal en échec : repli téléchargement par morceaux");
-        lastStage = "téléchargement du modèle par morceaux (repli)";
-        await downloadModelFiles(progressCb);
-        lastStage = "compilation du modèle (repli)";
+        logStep("↪ Moteur en échec : nouvel essai worker");
+        lastStage = "compilation du modèle (nouvel essai)";
         const worker2 = new Worker("ai-worker.js", { type: "module" });
         const appConfig2 = Object.assign({}, webllm.prebuiltAppConfig, { cacheBackend: "opfs" });
         engine = await webllm.CreateWebWorkerMLCEngine(worker2, activeModelId, {
