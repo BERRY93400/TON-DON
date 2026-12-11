@@ -583,9 +583,10 @@ function postProcessReply(reply){
   let clean=(reply||"").trim();
   if(!clean)return "";
   /* Tutoiement forcé. */
-  clean=clean.replace(/\bVous\b/g,"Tu").replace(/\bvous\b/g,"tu").replace(/\bVotre\b/g,"Ton").replace(/\bvotre\b/g,"ton").replace(/\bVos\b/g,"Tes").replace(/\bvos\b/g,"tes");
-  /* Répétitions de mots consécutifs. */
+  clean=clean.replace(/\bvous devez\b/gi,"tu dois").replace(/\bvous pouvez\b/gi,"tu peux").replace(/\bvous avez\b/gi,"tu as").replace(/\bvous êtes\b/gi,"tu es").replace(/\bpour vous\b/gi,"pour t'").replace(/\bVous\b/g,"Tu").replace(/\bvous\b/g,"tu").replace(/\bVotre\b/g,"Ton").replace(/\bvotre\b/g,"ton").replace(/\bVos\b/g,"Tes").replace(/\bvos\b/g,"tes").replace(/\bDéfinissez\b/g,"Définis").replace(/\bdéfinissez\b/g,"définis");
+  /* Répétitions de mots et de groupes de mots consécutifs. */
   clean=clean.replace(/\b(\w+)(\s+\1\b)+/gi,"$1");
+  clean=clean.replace(/\b(\w+\s+\w+)(\s+\1\b)+/gi,"$1");
   /* Tronque à 3 phrases sans couper une liste au milieu. */
   const parts=clean.match(/[^.!?…]+[.!?…]+["»)]?\s*/g)||[clean];
   if(parts.length>3)clean=parts.slice(0,3).join("").trim();
