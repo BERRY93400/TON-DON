@@ -509,6 +509,74 @@ function detectLang(v){
   if(/\b(hello|please|thank|what|how|can you|i want|help me|good morning)\b/i.test(v))return "en";
   return "fr";
 }
+
+/* ===== LOT 6 : Agent programmeur local (analyse, sans exécution arbitraire) ===== */
+function analyzeCode(code,filename){
+  const lines=code.split("\n");
+  const report=[];
+  report.push("📄 "+(filename||"code collé")+" — "+lines.length+" lignes, "+code.length+" caractères");
+  const fns=code.match(/function\s+([A-Za-z_$][\w$]*)/g)||[];
+  const arrows=code.match(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\(/g)||[];
+  report.push("Fonctions : "+(fns.length+arrows.length)+(fns.length?" ("+fns.slice(0,8).map(f=>f.replace("function ","")).join(", ")+(fns.length>8?"…":"")+")":""));
+  const todos=lines.map((l,i)=>({l:l.trim(),n:i+1})).filter(x=>/TODO|FIXME|XXX/.test(x.l));
+  report.push("TODO/FIXME : "+todos.length+(todos.length?" — "+todos.slice(0,5).map(t=>"ligne "+t.n).join(", "):""));
+  const issues=[];
+  lines.forEach((l,i)=>{
+    if(/console\.log/.test(l))issues.push("ligne "+(i+1)+" : console.log laissé");
+    if(/\beval\s*\(/.test(l))issues.push("ligne "+(i+1)+" : fonction eval dangereuse");
+    if(/innerHTML\s*=/.test(l)&&/\+/.test(l))issues.push("ligne "+(i+1)+" : innerHTML concaténé (risque XSS)");
+    if(/(api[_-]?key|password|secret|token)\s*[:=]\s*["'][^"']{8,}["']/i.test(l))issues.push("ligne "+(i+1)+" : ⚠️ secret possible en clair — ne jamais publier");
+    if(l.length>200)issues.push("ligne "+(i+1)+" : ligne très longue ("+l.length+" car.)");
+  });
+  const opens=(code.match(/\{/g)||[]).length, closes=(code.match(/\}/g)||[]).length;
+  if(opens!==closes)issues.push("Accolades déséquilibrées : "+opens+" ouvrantes / "+closes+" fermantes");
+  report.push(issues.length?"⚠️ Points à corriger :\n"+issues.slice(0,10).map(x=>"• "+x).join("\n"):"✅ Aucun problème évident détecté par l'analyse statique");
+  report.push("Tests suggérés : vérifier les entrées vides, les cas limites et les erreurs réseau ; l'IA locale peut rédiger des tests si elle est activée.");
+  return report.join("\n");
+}
+function codeReply(v){
+  const m=v.match(/analyse (?:ce )?code\s*:\s*([\s\S]+)/i);
+  if(m)return analyzeCode(m[1].trim());
+  if(/^(analyse|analyser) (mon )?code$/i.test(v.trim()))return "Colle ton code après « analyse ce code : » ou importe un fichier dans l'espace Programmeur ci-dessus.";
+  return null;
+}
+/* ===== LOT 7 : GitHub lecture seule (API publique, aucun token) ===== */
+async function githubRepos(user){
+  const r=await fetch("https://api.github.com/users/"+encodeURIComponent(user)+"/repos?per_page=20&sort=updated",{headers:{"Accept":"application/vnd.github+json"}});
+  if(!r.ok)throw new Error("GitHub a répondu "+r.status);
+  return r.json();
+}
+async function githubFile(user,repo,path){
+  const r=await fetch("https://raw.githubusercontent.com/"+encodeURIComponent(user)+"/"+encodeURIComponent(repo)+"/HEAD/"+path.split("/").map(encodeURIComponent).join("/"));
+  if(!r.ok)throw new Error("Fichier introuvable ("+r.status+")");
+  return r.text();
+}
+function prepareCommit(repo,file,change){
+  return "Commit préparé (à publier par toi, jamais automatiquement) :\nDépôt : "+repo+"\nFichier : "+file+"\nMessage : "+change+"\n\nÉtapes : ouvre GitHub → dépôt → fichier → crayon (Edit) → colle le nouveau contenu → Commit changes.";
+}
+/* ===== LOT 8 : Documents — extraction locale de texte ===== */
+async function extractPdfText(file){
+  if(!window.pdfjsLib){
+    await new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";s.onload=res;s.onerror=rej;document.head.appendChild(s);});
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+  }
+  const buf=await file.arrayBuffer();
+  const pdf=await window.pdfjsLib.getDocument({data:buf}).promise;
+  let text="";
+  for(let p=1;p<=Math.min(pdf.numPages,20);p++){
+    const page=await pdf.getPage(p);
+    const tc=await page.getTextContent();
+    text+=tc.items.map(i=>i.str).join(" ")+"\n";
+  }
+  return text.trim();
+}
+function summarizeText(text){
+  const sentences=text.replace(/\s+/g," ").match(/[^.!?…]{20,}[.!?…]+/g)||[];
+  const words=text.toLowerCase().match(/[a-zà-ÿ]{4,}/g)||[];
+  const freq={};words.forEach(w=>freq[w]=(freq[w]||0)+1);
+  const top=Object.entries(freq).sort((x,y)=>y[1]-x[1]).slice(0,8).map(x=>x[0]);
+  return "📄 "+text.length+" caractères, "+sentences.length+" phrases. Mots clés : "+top.join(", ")+".\nDébut : "+text.slice(0,300)+"…";
+}
 /* ===== IA locale WebLLM : activation, contexte consenti, actions confirmées ===== */
 let aiHistory=[];
 function aiStatusUI(s,detail){
@@ -733,6 +801,10 @@ function chatSend(){
   const low=v.toLowerCase();
   const mem=memoryReply(v);
   if(mem){chatAdd("bot",mem);return;}
+  const code=codeReply(v);
+  if(code){chatAdd("bot",code);return;}
+  const gh=v.match(/github (?:dépôts?|repos?) (?:de )?([A-Za-z0-9-]+)/i);
+  if(gh){chatAdd("bot","🔎 Je consulte les dépôts publics de "+gh[1]+"…");githubRepos(gh[1]).then(repos=>{chatAdd("bot","📦 "+repos.length+" dépôts publics récents de "+gh[1]+" :\n"+repos.slice(0,10).map(r=>"• "+r.name+(r.description?" — "+String(r.description).slice(0,60):"")).join("\n"));}).catch(e=>chatAdd("bot","❌ "+e.message));return;}
   const missionMatch=v.match(/(?:nouvelle mission|mission)\s*:\s*(.+)/i);
   if(missionMatch){
     const title=missionMatch[1].trim();
@@ -976,6 +1048,12 @@ applyTheme();
 renderAction();renderProfile();renderAll();
 restoreChat();renderMemory();renderMissions();
 $("missionAdd").onclick=()=>{const t=$("missionInput").value.trim();if(!t)return;$("missionInput").value="";state.missions.unshift({id:uid(),title:t,created:dayKey,steps:decomposeMission(t).map(x=>({text:x,done:false}))});save();renderMissions();chatAdd("bot","🚀 Mission créée : « "+t+" », décomposée en étapes. Bon courage !");};
+$("codeAnalyze").onclick=()=>{const c=$("codeInput").value.trim();if(!c){chatAdd("bot","Colle du code dans l'espace Programmeur puis touche Analyser.");return;}chatAdd("bot",analyzeCode(c));};
+$("codeFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();$("codeInput").value=t;chatAdd("bot",analyzeCode(t,f.name));};
+$("ghRepos").onclick=async()=>{const u=$("ghUser").value.trim();if(!u)return;try{const repos=await githubRepos(u);$("ghResult").textContent=repos.slice(0,15).map(r=>r.name+" ("+(r.language||"?")+", ★"+r.stargazers_count+")").join("\n")||"Aucun dépôt public.";}catch(err){$("ghResult").textContent="❌ "+err.message;}};
+$("ghRead").onclick=async()=>{const u=$("ghUser").value.trim(),r=$("ghRepo").value.trim(),p=$("ghPath").value.trim()||"README.md";if(!u||!r)return;try{const t=await githubFile(u,r,p);$("ghResult").textContent=t.slice(0,1500);$("codeInput").value=t;}catch(err){$("ghResult").textContent="❌ "+err.message;}};
+$("ghCommit").onclick=()=>{const r=$("ghRepo").value.trim()||"(dépôt)",p=$("ghPath").value.trim()||"README.md",c=$("ghChange").value.trim()||"Mise à jour";chatAdd("bot",prepareCommit(r,p,c));};
+$("docFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const t=f.name.toLowerCase().endsWith(".pdf")?await extractPdfText(f):await f.text();$("docResult").textContent=summarizeText(t);state.notes.unshift({id:uid(),title:f.name,content:t.slice(0,5000),date:dayKey});save();chatAdd("bot","📄 Document « "+f.name+" » lu localement et ajouté à tes Notes. "+summarizeText(t));}catch(err){$("docResult").textContent="❌ Lecture impossible : "+err.message;}};
 $("chatClear").onclick=()=>{state.chatHistory=[];save();$("chatLog").innerHTML="";chatAdd("bot","Discussion effacée. Tes tâches, missions et souvenirs sont conservés.",false);};
 /* Rechargement automatique du modèle mémorisé si déjà téléchargé. */
 (async()=>{try{
