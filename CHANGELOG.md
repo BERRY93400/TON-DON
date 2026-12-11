@@ -43,3 +43,10 @@
 - v23 : ligne « Version/build », ligne « Stockage » en direct, journal des 10 dernières étapes.
 - v24 : masquage de l'aide Safari quand l'IA est prête.
 - Validation : modèle chargé et première génération française réelle sur iPhone (Safari, 2026-12-11 22:39).
+
+## Mission globale (2026-12-12)
+- LOT 1 : audit complet (`AUDIT-LOT1.md`) — architecture saine, aucun secret, CSP stricte.
+- LOT 2-5 (v42) : interface missions, cerveau FR/AR/EN, mémoire persistante contrôlée, historique des conversations, missions décomposées en étapes avec rapport.
+- LOT 6-8 (v43) : agent programmeur local (analyse statique, détection de secrets/XSS/eval, suggestions de tests), GitHub lecture seule via API publique (dépôts, fichiers, commits préparés jamais automatiques), lecture PDF/.txt/.md locale avec résumé.
+- LOT 9 : tests étendus — 59/59 verts (44 base + 15 lots 2-8).
+- LOT 10 : publication v43 sur GitHub Pages, fichier unique régénéré.

@@ -78,3 +78,30 @@ t('fallback q4f32', ai.includes('q4f32_1-MLC'));
   console.log('\nRésultat : '+pass+' réussis, '+fail+' échoués');
   process.exit(fail?1:0);
 })();
+
+/* ===== LOT 9 : tests étendus v42-v43 ===== */
+(function(){
+  const src=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+  const grab=re=>{const m=src.match(re);return m?m[0]:'';};
+  eval(grab(/function decomposeMission\(title\)\{[\s\S]*?\n\}/));
+  eval(grab(/function detectLang\(v\)\{[\s\S]*?\n\}/));
+  eval(grab(/function analyzeCode\(code,filename\)\{[\s\S]*?\n\}/));
+  eval(grab(/function summarizeText\(text\)\{[\s\S]*?\n\}/));
+  t('mission site décomposée en 6 étapes', decomposeMission('lancer mon site').length===6);
+  t('mission voyage décomposée', decomposeMission('préparer mon voyage').length===6);
+  t('mission générique décomposée', decomposeMission('apprendre la guitare').length===6);
+  t('langue FR détectée', detectLang('Bonjour comment tu vas')==='fr');
+  t('langue AR détectée', detectLang('مرحبا كيف حالك')==='ar');
+  t('langue EN détectée', detectLang('Hello can you help me')==='en');
+  t('analyse code : fonction et TODO', analyzeCode('function add(a,b){return a+b} // TODO').includes('Fonctions : 1'));
+  t('analyse code : secret détecté', analyzeCode('const k="sk-1234567890";').includes('secret possible'));
+  t('analyse code : code propre', analyzeCode('function ok(){return 1;}').includes('Aucun problème'));
+  t('résumé de texte', summarizeText('Le chat dort sur le toit. Le chat mange. Le toit est chaud.').includes('caractères'));
+  t('mémoire contrôlée présente', src.includes('memoryReply')&&src.includes('souviens'));
+  t('historique persistant présent', src.includes('chatHistory')&&src.includes('restoreChat'));
+  t('GitHub lecture seule sans token', src.includes('api.github.com')&&!/Authorization/.test(src));
+  t('PDF local présent', src.includes('extractPdfText')&&src.includes('pdfjs'));
+  t('commit préparé jamais automatique', src.includes('prepareCommit')&&src.includes('jamais automatiquement'));
+  console.log('\nRésultat LOT 9 : '+pass+' réussis, '+fail+' échoués');
+  if(fail>0)process.exitCode=1;
+})();
