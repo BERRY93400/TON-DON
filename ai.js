@@ -140,7 +140,7 @@ window.TonDotAI = (function () {
     activeModelId = (gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID;
     try {
       lastStage = "vérification réseau";
-      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v20)");
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v21)");
       const pf = await preflight();
       if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
       lastStage = "chargement du moteur WebLLM";
@@ -157,22 +157,34 @@ window.TonDotAI = (function () {
       const backends = ["opfs", "indexeddb", "cache"];
       let lastErr = null;
       engine = null;
+      const progress = function (backend, attempt) {
+        return function (p) {
+          const pct = Math.round((p.progress || 0) * 100);
+          lastProgressText = p.text || "";
+          setStatus("loading", (p.text || "Chargement du modèle…") + " (" + pct + " %, stockage " + backend + (attempt > 1 ? ", reprise" : "") + ")");
+          if (progressCb) progressCb(pct, p.text || "");
+        };
+      };
+      /* Mode worker d'abord : mémoire dédiée + OPFS synchrone, bien plus
+         robuste sur iOS pour les shards de 32 à 65 Mo. */
+      try {
+        lastStage = "téléchargement et compilation du modèle (worker)";
+        const worker = new Worker("ai-worker.js", { type: "module" });
+        const appConfigW = Object.assign({}, webllm.prebuiltAppConfig, { cacheBackend: "opfs" });
+        engine = await webllm.CreateWebWorkerMLCEngine(worker, activeModelId, {
+          appConfig: appConfigW, initProgressCallback: progress("opfs-worker", 1)
+        }, { context_window_size: 1024 });
+      } catch (e) { lastErr = e; engine = null; }
       for (const backend of backends) {
         for (let attempt = 1; attempt <= 2 && !engine; attempt++) {
           try {
             const appConfig = Object.assign({}, webllm.prebuiltAppConfig, { cacheBackend: backend });
             engine = await webllm.CreateMLCEngine(activeModelId, {
-              appConfig: appConfig,
-              initProgressCallback: function (p) {
-                const pct = Math.round((p.progress || 0) * 100);
-                lastProgressText = p.text || "";
-                setStatus("loading", (p.text || "Chargement du modèle…") + " (" + pct + " %, stockage " + backend + (attempt > 1 ? ", reprise" : "") + ")");
-                if (progressCb) progressCb(pct, p.text || "");
-              }
+              appConfig: appConfig, initProgressCallback: progress(backend, attempt)
             }, { context_window_size: 1024 });
           } catch (e) {
             lastErr = e; engine = null;
-            if (!/failed to store|load failed|failed to fetch|quota|network/i.test((e && e.message) || "")) throw e;
+            if (!/failed to store|load failed|failed to fetch|quota|network|opfs/i.test((e && e.message) || "")) throw e;
           }
         }
         if (engine) break;
