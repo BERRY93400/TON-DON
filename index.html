@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://cdn-lfs.huggingface.co https://cas-bridge.xethub.hf.co https://*.xethub.hf.co https://*.hf.co https://*.cdn.hf.co https://raw.githubusercontent.com https://api.github.com; worker-src 'self' blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://cdn-lfs.huggingface.co https://cas-bridge.xethub.hf.co https://*.xethub.hf.co https://*.hf.co https://*.cdn.hf.co https://raw.githubusercontent.com https://api.github.com https://github.com https://*.workers.dev; worker-src 'self' blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TON-DOT">
 <title>TON-DOT — Assistant personnel</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-photo-192.png">
-<link rel="stylesheet" href="style.css?v=46">
+<link rel="stylesheet" href="style.css?v=47">
 </head>
 <body>
 <header>
@@ -157,7 +157,7 @@
 <section class="view" id="view-assistant" style="display:none">
   <section class="card">
     <h2>🧠 IA locale (modèle sur l'appareil)</h2>
-    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v46 · build 2026-12-12 22:17</p>
+    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v47 · build 2026-12-12 22:30</p>
     <p class="empty" id="aiStorage" style="margin-top:2px">Stockage : —</p>
     <p class="empty" id="aiWebgpu" style="margin-top:2px">WebGPU : vérification…</p>
     <div id="aiJournal" class="empty" style="margin-top:6px;white-space:pre-line;font-size:12px;min-height:18px"></div>
@@ -209,8 +209,8 @@
     </div>
   </section>
   <section class="card">
-    <h2>🛠️ Agent développeur (Lots 1-2, local)</h2>
-    <p class="empty">Mission de code sur une <strong>copie locale</strong> : découpage en micro-tâches, proposition validée par le moteur (ancre exacte, syntaxe, aucun secret), diff affiché. <strong>Rien n'est appliqué sans ton approbation, aucune écriture GitHub.</strong> Génération : modèle qualité 1,5 Md requis.</p>
+    <h2>🛠️ Agent développeur (Lots 1-3)</h2>
+    <p class="empty">Mission de code sur une <strong>copie locale</strong> : découpage en micro-tâches, proposition validée par le moteur (ancre exacte, syntaxe, aucun secret), diff affiché. <strong>Rien n'est appliqué sans ton approbation. Écriture GitHub (lot 3) uniquement sur branche tondot/… + Pull Request, après ton approbation, jamais sur main.</strong> Génération : modèle qualité 1,5 Md requis.</p>
     <input class="action-input" id="devMission" placeholder="Mission : ex. corrige le bug dans addition" maxlength="300" style="width:100%">
     <div class="row" style="margin-top:8px">
       <input class="action-input" id="devFilename" placeholder="Nom du fichier (ex. exemple.js)" value="exemple.js">
@@ -256,6 +256,25 @@
     </div>
     <p class="empty" style="margin-top:6px">Index de projet 100 % local (arbre complet, fonctions, relations), lecture seule sans token, cache 1 h pour respecter la limite GitHub (60 requêtes/heure).</p>
     <pre id="ghResult" class="empty" style="white-space:pre-wrap;margin-top:8px"></pre>
+  </section>
+  <section class="card">
+    <h2>🔐 GitHub écriture (Lot 3, GitHub App)</h2>
+    <p class="empty">Connexion par <strong>GitHub App + code d'appareil</strong> : aucun secret, permissions minimales (Contents lecture/écriture, Pull requests lecture/écriture, Metadata lecture). Le jeton reste <strong>chiffré sur ton iPhone</strong> (code personnel). Écriture uniquement sur une branche <strong>tondot/…</strong> avec Pull Request, dépôt de démonstration d'abord, <strong>jamais main, jamais suppression</strong>. Guide : GUIDE-GITHUB-APP-LOT3.md dans le dépôt.</p>
+    <input class="action-input" id="ghwClientId" placeholder="Client ID de ta GitHub App (ex. Iv23li…)" style="width:100%">
+    <input class="action-input" id="ghwProxy" placeholder="Relais d'authentification (adresse …workers.dev)" style="width:100%;margin-top:8px">
+    <input class="action-input" id="ghwCode" type="password" placeholder="Code personnel (6 caractères min, protège le jeton)" style="width:100%;margin-top:8px">
+    <div class="row" style="margin-top:8px">
+      <button class="ghost small" id="ghwConnect">🔑 Se connecter à GitHub</button>
+      <button class="ghost small" id="ghwUnlock">🔓 Déverrouiller le jeton</button>
+      <button class="ghost small" id="ghwDisconnect">🧹 Déconnexion / effacer le jeton</button>
+    </div>
+    <p class="empty" id="ghwStatus" style="margin-top:8px">Non connecté. Aucune écriture possible sans jeton déverrouillé.</p>
+    <input class="action-input" id="ghwTarget" placeholder="Dépôt cible exact (ex. BERRY93400/tondot-demo)" style="width:100%;margin-top:8px">
+    <label class="empty" style="display:block;margin-top:8px"><input type="checkbox" id="ghwDemo"> Je confirme : c'est mon dépôt de démonstration, installé dans ma GitHub App, et j'ai vu le diff approuvé ci-dessus.</label>
+    <div class="row" style="margin-top:8px">
+      <button id="ghwPublish">🌿 Créer la branche + Pull Request</button>
+    </div>
+    <pre id="ghwResult" class="empty" style="white-space:pre-wrap;margin-top:8px"></pre>
   </section>
   <section class="card">
     <h2>📄 Documents</h2>
@@ -370,9 +389,10 @@
 </nav>
 
 <footer>TON-DOT Finale + IA locale — tes données restent sur ton appareil, aucun compte, aucun coût.</footer>
-<script src="ai.js?v=46" defer></script>
-<script src="dev-engine.js?v=46" defer></script>
-<script src="github.js?v=46" defer></script>
-<script src="app.js?v=46" defer></script>
+<script src="ai.js?v=47" defer></script>
+<script src="dev-engine.js?v=47" defer></script>
+<script src="github.js?v=47" defer></script>
+<script src="github-write.js?v=47" defer></script>
+<script src="app.js?v=47" defer></script>
 </body>
 </html>

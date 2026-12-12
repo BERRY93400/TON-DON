@@ -1264,3 +1264,99 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
     catch(e){msg("Copie impossible ici : sélectionne le texte manuellement.");}
   };
 })();
+
+/* ===== v47 Lot 3 : écriture GitHub via GitHub App (device flow) =====
+   Branche tondot/<mission> + PR uniquement, approbation explicite,
+   jeton chiffré sur l'appareil, jamais main, jamais suppression. */
+(function(){
+  if(typeof document==="undefined"||!$("ghwConnect")||!window.TonDotGitHubWrite)return;
+  const W=window.TonDotGitHubWrite;
+  let sessionToken=null; /* en mémoire seulement, jamais persisté en clair */
+  let allowedRepos=[];
+  const status=t=>{$("ghwStatus").textContent=t;};
+  const result=t=>{$("ghwResult").textContent=t;};
+  const cfg=()=>W.saveConfig({clientId:$("ghwClientId").value,proxyUrl:$("ghwProxy").value});
+  const savedCfg=W.loadConfig();
+  $("ghwClientId").value=savedCfg.clientId;$("ghwProxy").value=savedCfg.proxyUrl;
+  if(W.hasStoredToken())status("🔒 Jeton chiffré présent sur l'appareil. Entre ton code personnel puis « Déverrouiller ».");
+  async function afterUnlock(tokenObj){
+    sessionToken=tokenObj.access_token;
+    allowedRepos=await W.listInstalledRepos(sessionToken);
+    status("✅ Connecté. Dépôts autorisés par ton installation : "+
+      (allowedRepos.map(r=>r.fullName).join(", ")||"aucun — installe l'App sur ton dépôt de démonstration (guide Lot 3)."));
+  }
+  $("ghwConnect").onclick=async()=>{
+    try{
+      const c=cfg();const code=$("ghwCode").value;
+      if(!code||code.length<6){status("⛔ Choisis d'abord un code personnel (6 caractères minimum) : il chiffrera le jeton sur l'appareil.");return;}
+      status("⏳ Demande de code à GitHub…");
+      const dc=await W.requestDeviceCode(c);
+      status("🔑 Ouvre "+dc.verificationUri+" et saisis ce code : "+dc.userCode+
+        " (valable "+Math.round(dc.expiresIn/60)+" min). J'attends ton autorisation…");
+      let interval=Math.max(5,dc.interval||5);
+      const deadline=Date.now()+dc.expiresIn*1000;
+      while(Date.now()<deadline){
+        await new Promise(r=>setTimeout(r,interval*1000));
+        const p=await W.pollOnce(c,dc.deviceCode);
+        if(p.state==="ok"){
+          await W.storeToken(p.token,code);
+          await afterUnlock(p.token);
+          result("✅ Jeton reçu et chiffré sur l'appareil. Il n'a été ni affiché ni envoyé ailleurs.");
+          return;
+        }
+        if(p.state==="slow_down")interval=Math.max(interval+5,p.interval||10);
+        if(p.state==="error"){status("❌ "+p.message);return;}
+      }
+      status("❌ Code expiré : recommence la connexion.");
+    }catch(e){status("❌ "+e.message);}
+  };
+  $("ghwUnlock").onclick=async()=>{
+    try{
+      const code=$("ghwCode").value;
+      let tok=await W.loadToken(code);
+      if(!tok){status("Aucun jeton stocké : connecte-toi d'abord.");return;}
+      if(tok.expires_at&&Date.now()>tok.expires_at-60000){
+        status("⏳ Jeton expiré, renouvellement…");
+        tok=await W.refreshToken(cfg(),tok);
+        await W.storeToken(tok,code);
+      }
+      await afterUnlock(tok);
+    }catch(e){status("❌ "+e.message);}
+  };
+  $("ghwDisconnect").onclick=()=>{
+    W.eraseToken();sessionToken=null;allowedRepos=[];
+    status("🧹 Jeton effacé de l'appareil. Pour révoquer complètement : GitHub → Settings → Applications → ton App → Revoke, ou désinstalle l'App du dépôt.");
+    result("");
+  };
+  $("ghwPublish").onclick=async()=>{
+    try{
+      if(!sessionToken){result("⛔ Aucun jeton déverrouillé : aucune écriture possible.");return;}
+      const target=$("ghwTarget").value.trim();
+      const m=target.match(/^([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+)$/);
+      if(!m){result("⛔ Écris le dépôt cible exact au format propriétaire/dépôt.");return;}
+      if(!$("ghwDemo").checked){result("⛔ Coche la confirmation dépôt de démonstration + diff vu. Rien n'a été écrit.");return;}
+      const saved=window.TonDotDev&&TonDotDev.loadMission();
+      if(!saved||!saved.mission||!saved.content){result("⛔ Aucune mission locale prête : décompose, propose et approuve d'abord dans l'Agent développeur.");return;}
+      const applied=saved.tasks&&saved.tasks.some(t=>t.etat==="applique");
+      const diffShown=!!(saved.proposal&&saved.proposal.diff)||applied;
+      if(!applied){result("⛔ Approuve d'abord la proposition dans l'Agent développeur (application à la copie locale). Rien n'a été écrit sur GitHub.");return;}
+      const allowed=allowedRepos.find(r=>r.fullName.toLowerCase()===target.toLowerCase());
+      result("⏳ Création branche + commit + Pull Request sur "+target+"…");
+      const out=await W.createMissionPullRequest({
+        token:sessionToken,owner:m[1],repo:m[2],
+        defaultBranch:allowed?allowed.defaultBranch:"main",
+        allowedRepos:allowedRepos,mission:saved.mission,
+        files:[{path:saved.filename||"exemple.js",content:saved.content}],
+        approved:true,diffShown:diffShown,
+        commitMessage:"TON-DOT : "+saved.mission,
+        prTitle:"TON-DOT : "+saved.mission,
+        prBody:"Proposition préparée par TON-DOT (agent développeur local, Qwen sur l'appareil).\n\n"+
+          "Mission : "+saved.mission+"\nFichier : "+(saved.filename||"exemple.js")+"\n\n"+
+          "Diff approuvé par Broklin dans l'application avant envoi. Fusion réservée à Broklin. Aucune suppression."
+      });
+      result("✅ Branche "+out.branch+" créée, commit "+out.commitSha.slice(0,7)+
+        ", Pull Request n°"+out.prNumber+" : "+out.prUrl+
+        "\nVérifie-la dans GitHub : la fusion reste ton geste.");
+    }catch(e){result("❌ "+e.message);}
+  };
+})();

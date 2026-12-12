@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://cdn-lfs.huggingface.co https://cas-bridge.xethub.hf.co https://*.xethub.hf.co https://*.hf.co https://*.cdn.hf.co https://raw.githubusercontent.com https://api.github.com; worker-src 'self' blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://cdn-lfs.huggingface.co https://cas-bridge.xethub.hf.co https://*.xethub.hf.co https://*.hf.co https://*.cdn.hf.co https://raw.githubusercontent.com https://api.github.com https://github.com https://*.workers.dev; worker-src 'self' blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TON-DOT">
@@ -219,7 +219,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
 <section class="view" id="view-assistant" style="display:none">
   <section class="card">
     <h2>🧠 IA locale (modèle sur l'appareil)</h2>
-    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v46 · build 2026-12-12 22:17</p>
+    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v47 · build 2026-12-12 22:30</p>
     <p class="empty" id="aiStorage" style="margin-top:2px">Stockage : —</p>
     <p class="empty" id="aiWebgpu" style="margin-top:2px">WebGPU : vérification…</p>
     <div id="aiJournal" class="empty" style="margin-top:6px;white-space:pre-line;font-size:12px;min-height:18px"></div>
@@ -271,8 +271,8 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
     </div>
   </section>
   <section class="card">
-    <h2>🛠️ Agent développeur (Lots 1-2, local)</h2>
-    <p class="empty">Mission de code sur une <strong>copie locale</strong> : découpage en micro-tâches, proposition validée par le moteur (ancre exacte, syntaxe, aucun secret), diff affiché. <strong>Rien n'est appliqué sans ton approbation, aucune écriture GitHub.</strong> Génération : modèle qualité 1,5 Md requis.</p>
+    <h2>🛠️ Agent développeur (Lots 1-3)</h2>
+    <p class="empty">Mission de code sur une <strong>copie locale</strong> : découpage en micro-tâches, proposition validée par le moteur (ancre exacte, syntaxe, aucun secret), diff affiché. <strong>Rien n'est appliqué sans ton approbation. Écriture GitHub (lot 3) uniquement sur branche tondot/… + Pull Request, après ton approbation, jamais sur main.</strong> Génération : modèle qualité 1,5 Md requis.</p>
     <input class="action-input" id="devMission" placeholder="Mission : ex. corrige le bug dans addition" maxlength="300" style="width:100%">
     <div class="row" style="margin-top:8px">
       <input class="action-input" id="devFilename" placeholder="Nom du fichier (ex. exemple.js)" value="exemple.js">
@@ -318,6 +318,25 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
     </div>
     <p class="empty" style="margin-top:6px">Index de projet 100 % local (arbre complet, fonctions, relations), lecture seule sans token, cache 1 h pour respecter la limite GitHub (60 requêtes/heure).</p>
     <pre id="ghResult" class="empty" style="white-space:pre-wrap;margin-top:8px"></pre>
+  </section>
+  <section class="card">
+    <h2>🔐 GitHub écriture (Lot 3, GitHub App)</h2>
+    <p class="empty">Connexion par <strong>GitHub App + code d'appareil</strong> : aucun secret, permissions minimales (Contents lecture/écriture, Pull requests lecture/écriture, Metadata lecture). Le jeton reste <strong>chiffré sur ton iPhone</strong> (code personnel). Écriture uniquement sur une branche <strong>tondot/…</strong> avec Pull Request, dépôt de démonstration d'abord, <strong>jamais main, jamais suppression</strong>. Guide : GUIDE-GITHUB-APP-LOT3.md dans le dépôt.</p>
+    <input class="action-input" id="ghwClientId" placeholder="Client ID de ta GitHub App (ex. Iv23li…)" style="width:100%">
+    <input class="action-input" id="ghwProxy" placeholder="Relais d'authentification (adresse …workers.dev)" style="width:100%;margin-top:8px">
+    <input class="action-input" id="ghwCode" type="password" placeholder="Code personnel (6 caractères min, protège le jeton)" style="width:100%;margin-top:8px">
+    <div class="row" style="margin-top:8px">
+      <button class="ghost small" id="ghwConnect">🔑 Se connecter à GitHub</button>
+      <button class="ghost small" id="ghwUnlock">🔓 Déverrouiller le jeton</button>
+      <button class="ghost small" id="ghwDisconnect">🧹 Déconnexion / effacer le jeton</button>
+    </div>
+    <p class="empty" id="ghwStatus" style="margin-top:8px">Non connecté. Aucune écriture possible sans jeton déverrouillé.</p>
+    <input class="action-input" id="ghwTarget" placeholder="Dépôt cible exact (ex. BERRY93400/tondot-demo)" style="width:100%;margin-top:8px">
+    <label class="empty" style="display:block;margin-top:8px"><input type="checkbox" id="ghwDemo"> Je confirme : c'est mon dépôt de démonstration, installé dans ma GitHub App, et j'ai vu le diff approuvé ci-dessus.</label>
+    <div class="row" style="margin-top:8px">
+      <button id="ghwPublish">🌿 Créer la branche + Pull Request</button>
+    </div>
+    <pre id="ghwResult" class="empty" style="white-space:pre-wrap;margin-top:8px"></pre>
   </section>
   <section class="card">
     <h2>📄 Documents</h2>
@@ -1699,6 +1718,304 @@ window.TonDotAI = (function () {
 
 </script>
 <script>
+/* TON-DOT v47 — Lot 3 : écriture GitHub via GitHub App (device flow).
+   Règles par construction :
+   - aucun client_secret, jamais ; Client ID saisi par Broklin (public) ;
+   - jeton utilisateur stocké uniquement sur l'appareil, chiffré AES-GCM
+     (clé dérivée PBKDF2 d'un code personnel, jamais stocké) ;
+   - écriture uniquement sur une branche tondot/<mission>, jamais main,
+     jamais suppression de fichier/branche/dépôt, jamais force-push ;
+   - dépôt cible obligatoirement présent dans l'installation de l'App ;
+   - aucune écriture sans approbation explicite + diff affiché au préalable.
+   Note honnête CORS : github.com/login/* n'envoie pas d'en-têtes CORS,
+   une PWA ne peut donc pas appeler ces 2 endpoints directement. Le code
+   accepte un relais d'authentification configurable (mini-Worker gratuit
+   fourni dans proxy/, limité à ces 2 URL, aucun secret) ; sans relais,
+   la tentative directe échoue avec un message clair. api.github.com,
+   lui, accepte les appels navigateur. */
+(function (global) {
+  "use strict";
+
+  var API = "https://api.github.com";
+  var AUTH_BASE = "https://github.com";
+  var CONFIG_KEY = "tondot-gh-app-config";   /* {clientId, proxyUrl} — public */
+  var VAULT_KEY = "tondot-gh-token-vault";   /* jeton chiffré, jamais en clair */
+  var PBKDF2_ITER = 150000;
+
+  function storageOf(s) { return s || global.localStorage; }
+  function subtleOf(c) { return (c || global.crypto).subtle; }
+
+  /* ---------- configuration publique (Client ID, relais) ---------- */
+  function loadConfig(storage) {
+    try {
+      var c = JSON.parse(storageOf(storage).getItem(CONFIG_KEY) || "null");
+      return c && typeof c === "object" ? { clientId: c.clientId || "", proxyUrl: c.proxyUrl || "" }
+                                        : { clientId: "", proxyUrl: "" };
+    } catch (e) { return { clientId: "", proxyUrl: "" }; }
+  }
+  function saveConfig(cfg, storage) {
+    var clean = { clientId: String(cfg.clientId || "").trim(),
+                  proxyUrl: String(cfg.proxyUrl || "").trim().replace(/\/+$/, "") };
+    if (clean.proxyUrl && !/^https:\/\/[a-z0-9.-]+\.workers\.dev$/i.test(clean.proxyUrl))
+      throw new Error("Relais refusé : seule une adresse https://…workers.dev (ton mini-Worker) est acceptée par la politique de sécurité de l'app.");
+    storageOf(storage).setItem(CONFIG_KEY, JSON.stringify(clean));
+    return clean;
+  }
+
+  /* ---------- coffre du jeton : AES-GCM + PBKDF2(code personnel) ---------- */
+  function b64(bytes) {
+    var s = ""; bytes.forEach(function (b) { s += String.fromCharCode(b); });
+    return global.btoa(s);
+  }
+  function unb64(str) {
+    var s = global.atob(str), out = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+  async function deriveKey(code, salt, cryptoObj) {
+    var subtle = subtleOf(cryptoObj);
+    var km = await subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"]);
+    return subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: PBKDF2_ITER, hash: "SHA-256" },
+      km, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  }
+  async function storeToken(tokenObj, code, opts) {
+    opts = opts || {};
+    if (!code || code.length < 6) throw new Error("Code personnel trop court (6 caractères minimum) : il protège le jeton sur l'appareil.");
+    if (!tokenObj || !tokenObj.access_token) throw new Error("Jeton absent : rien à stocker.");
+    var cryptoObj = opts.crypto || global.crypto;
+    var salt = cryptoObj.getRandomValues(new Uint8Array(16));
+    var iv = cryptoObj.getRandomValues(new Uint8Array(12));
+    var key = await deriveKey(code, salt, cryptoObj);
+    var cipher = await subtleOf(cryptoObj).encrypt({ name: "AES-GCM", iv: iv }, key,
+      new TextEncoder().encode(JSON.stringify(tokenObj)));
+    storageOf(opts.storage).setItem(VAULT_KEY, JSON.stringify({
+      v: 1, salt: b64(salt), iv: b64(iv), data: b64(new Uint8Array(cipher))
+    }));
+    return true;
+  }
+  async function loadToken(code, opts) {
+    opts = opts || {};
+    var raw = storageOf(opts.storage).getItem(VAULT_KEY);
+    if (!raw) return null;
+    var box = JSON.parse(raw);
+    var key = await deriveKey(code, unb64(box.salt), opts.crypto);
+    var plain;
+    try {
+      plain = await subtleOf(opts.crypto).decrypt({ name: "AES-GCM", iv: unb64(box.iv) }, key, unb64(box.data));
+    } catch (e) { throw new Error("Code personnel incorrect : jeton non déverrouillé."); }
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+  function hasStoredToken(storage) {
+    try { return !!storageOf(storage).getItem(VAULT_KEY); } catch (e) { return false; }
+  }
+  function eraseToken(storage) {
+    try { storageOf(storage).removeItem(VAULT_KEY); } catch (e) {}
+  }
+
+  /* ---------- device flow (aucun secret) ---------- */
+  function authUrl(cfg, path) { return (cfg.proxyUrl || AUTH_BASE) + path; }
+  async function postForm(url, params, fetchFn) {
+    var body = new URLSearchParams(params).toString();
+    var r;
+    try {
+      r = await (fetchFn || global.fetch)(url, {
+        method: "POST",
+        headers: { "Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+        body: body
+      });
+    } catch (e) {
+      throw new Error("Connexion GitHub impossible depuis le navigateur (github.com bloque ces appels directs, CORS). " +
+        "Configure ton relais d'authentification gratuit (voir le guide Lot 3), puis réessaie. Aucun jeton n'a été créé.");
+    }
+    var data = await r.json().catch(function () { return {}; });
+    return { status: r.status, data: data };
+  }
+  async function requestDeviceCode(cfg, fetchFn) {
+    if (!cfg.clientId) throw new Error("Client ID manquant : crée d'abord ta GitHub App (guide Lot 3) et colle son Client ID.");
+    var res = await postForm(authUrl(cfg, "/login/device/code"),
+      { client_id: cfg.clientId }, fetchFn);
+    if (!res.data.device_code || !res.data.user_code)
+      throw new Error("GitHub n'a pas fourni de code (" + (res.data.error || res.status) + "). Vérifie le Client ID et que « Enable Device Flow » est coché dans l'App.");
+    return { deviceCode: res.data.device_code, userCode: res.data.user_code,
+             verificationUri: res.data.verification_uri || "https://github.com/login/device",
+             expiresIn: res.data.expires_in || 900, interval: res.data.interval || 5 };
+  }
+  /* Une tentative d'échange ; retourne {state: pending|slow_down|ok|error,...} */
+  async function pollOnce(cfg, deviceCode, fetchFn) {
+    var res = await postForm(authUrl(cfg, "/login/oauth/access_token"), {
+      client_id: cfg.clientId, device_code: deviceCode,
+      grant_type: "urn:ietf:params:oauth:grant-type:device_code"
+    }, fetchFn);
+    var d = res.data;
+    if (d.access_token) return { state: "ok", token: {
+      access_token: d.access_token, refresh_token: d.refresh_token || "",
+      expires_at: d.expires_in ? Date.now() + d.expires_in * 1000 : 0,
+      refresh_expires_at: d.refresh_token_expires_in ? Date.now() + d.refresh_token_expires_in * 1000 : 0,
+      scope: d.scope || "", token_type: d.token_type || "bearer" } };
+    if (d.error === "authorization_pending") return { state: "pending" };
+    if (d.error === "slow_down") return { state: "slow_down", interval: d.interval || 10 };
+    if (d.error === "expired_token") return { state: "error", message: "Code expiré : recommence la connexion." };
+    if (d.error === "access_denied") return { state: "error", message: "Connexion refusée sur GitHub : aucun jeton créé." };
+    if (d.error === "device_flow_disabled") return { state: "error", message: "Device flow désactivé dans ta GitHub App : coche « Enable Device Flow » (guide Lot 3)." };
+    return { state: "error", message: "GitHub : " + (d.error_description || d.error || res.status) };
+  }
+  async function refreshToken(cfg, tokenObj, fetchFn) {
+    if (!tokenObj.refresh_token) throw new Error("Pas de jeton de renouvellement : reconnecte-toi.");
+    var res = await postForm(authUrl(cfg, "/login/oauth/access_token"), {
+      client_id: cfg.clientId, grant_type: "refresh_token",
+      refresh_token: tokenObj.refresh_token
+    }, fetchFn);
+    if (!res.data.access_token)
+      throw new Error("Renouvellement refusé (" + (res.data.error || res.status) + ") : reconnecte-toi.");
+    return { access_token: res.data.access_token,
+             refresh_token: res.data.refresh_token || tokenObj.refresh_token,
+             expires_at: res.data.expires_in ? Date.now() + res.data.expires_in * 1000 : 0,
+             refresh_expires_at: res.data.refresh_token_expires_in ? Date.now() + res.data.refresh_token_expires_in * 1000 : tokenObj.refresh_expires_at || 0,
+             scope: res.data.scope || tokenObj.scope || "", token_type: "bearer" };
+  }
+
+  /* ---------- API authentifiée (api.github.com accepte le navigateur) ---------- */
+  async function api(token, method, path, body, fetchFn) {
+    if (!token) throw new Error("Aucun jeton déverrouillé : aucune écriture possible. Connecte-toi d'abord.");
+    var r = await (fetchFn || global.fetch)(API + path, {
+      method: method,
+      headers: { "Accept": "application/vnd.github+json",
+                 "Authorization": "Bearer " + token,
+                 "X-GitHub-Api-Version": "2022-11-28" },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    var data = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error("GitHub " + r.status + " sur " + method + " " + path + " : " +
+      (data.message || "erreur inconnue"));
+    return data;
+  }
+
+  /* Dépôts accessibles via l'installation de l'App (liste blanche réelle). */
+  async function listInstalledRepos(token, fetchFn) {
+    var inst = await api(token, "GET", "/user/installations", null, fetchFn);
+    var repos = [];
+    var list = inst.installations || [];
+    for (var i = 0; i < list.length; i++) {
+      var page = await api(token, "GET",
+        "/user/installations/" + list[i].id + "/repositories?per_page=100", null, fetchFn);
+      (page.repositories || []).forEach(function (r) {
+        repos.push({ owner: r.owner.login, repo: r.name, fullName: r.full_name,
+                     defaultBranch: r.default_branch || "main", private: !!r.private });
+      });
+    }
+    return repos;
+  }
+
+  /* ---------- garde-fous par construction ---------- */
+  function slugMission(mission) {
+    var s = (mission || "mission").toLowerCase().normalize("NFD")
+      .replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
+    return s || "mission";
+  }
+  function branchForMission(mission) { return "tondot/" + slugMission(mission); }
+  function assertWritableBranch(branch, defaultBranch) {
+    if (!/^tondot\/[a-z0-9][a-z0-9-]*$/.test(branch || ""))
+      throw new Error("Branche refusée : seule une branche tondot/<mission> est writable par TON-DOT.");
+    if (branch === defaultBranch || branch === "main" || branch === "master")
+      throw new Error("Écriture sur la branche par défaut refusée par construction.");
+    return branch;
+  }
+  function assertFilesWritable(files) {
+    if (!Array.isArray(files) || !files.length) throw new Error("Aucun fichier à écrire.");
+    files.forEach(function (f) {
+      if (!f || !f.path || typeof f.content !== "string")
+        throw new Error("Fichier invalide (chemin ou contenu manquant).");
+      if (f.sha === null || f.delete === true || f.content === null)
+        throw new Error("Suppression de fichier refusée par construction : " + f.path);
+      if (/(^|\/)\.\.(\/|$)/.test(f.path) || f.path.charAt(0) === "/")
+        throw new Error("Chemin refusé : " + f.path);
+      if (f.content.length > 400000)
+        throw new Error("Fichier trop gros pour l'écriture API (texte/code uniquement) : " + f.path);
+    });
+    return files;
+  }
+  function assertRepoAllowed(allowedRepos, owner, repo) {
+    var ok = (allowedRepos || []).some(function (r) {
+      return r.owner.toLowerCase() === String(owner).toLowerCase() &&
+             r.repo.toLowerCase() === String(repo).toLowerCase();
+    });
+    if (!ok) throw new Error("Dépôt refusé : " + owner + "/" + repo +
+      " n'est pas dans l'installation de ta GitHub App. Installe l'App sur ce seul dépôt (guide Lot 3), ou choisis un dépôt déjà autorisé.");
+    return true;
+  }
+
+  /* Branche + commit + PR. Exige : jeton, dépôt autorisé, approbation
+     explicite de Broklin ET diff affiché (flags vérifiés ici, pas seulement
+     dans l'interface). Aucune suppression, aucun force-push : si la branche
+     existe déjà, arrêt honnête. */
+  async function createMissionPullRequest(opts) {
+    opts = opts || {};
+    if (!opts.token) throw new Error("Aucun jeton déverrouillé : aucune écriture possible.");
+    if (opts.approved !== true)
+      throw new Error("Approbation explicite manquante : rien n'a été écrit.");
+    if (opts.diffShown !== true)
+      throw new Error("Diff non affiché avant écriture : rien n'a été écrit.");
+    assertRepoAllowed(opts.allowedRepos, opts.owner, opts.repo);
+    var files = assertFilesWritable(opts.files);
+    var branch = assertWritableBranch(opts.branch || branchForMission(opts.mission),
+                                      opts.defaultBranch || "main");
+    var base = opts.defaultBranch || "main";
+    var repoPath = "/repos/" + encodeURIComponent(opts.owner) + "/" + encodeURIComponent(opts.repo);
+    var fetchFn = opts.fetchFn;
+
+    var ref = await api(opts.token, "GET", repoPath + "/git/ref/heads/" +
+      base.split("/").map(encodeURIComponent).join("/"), null, fetchFn);
+    var baseSha = ref.object.sha;
+    var baseCommit = await api(opts.token, "GET", repoPath + "/git/commits/" + baseSha, null, fetchFn);
+
+    var treeEntries = [];
+    for (var i = 0; i < files.length; i++) {
+      var blob = await api(opts.token, "POST", repoPath + "/git/blobs",
+        { content: files[i].content, encoding: "utf-8" }, fetchFn);
+      treeEntries.push({ path: files[i].path, mode: "100644", type: "blob", sha: blob.sha });
+    }
+    var tree = await api(opts.token, "POST", repoPath + "/git/trees",
+      { base_tree: baseCommit.tree.sha, tree: treeEntries }, fetchFn);
+    var commit = await api(opts.token, "POST", repoPath + "/git/commits", {
+      message: opts.commitMessage || ("TON-DOT : " + (opts.mission || "mission")),
+      tree: tree.sha, parents: [baseSha]
+    }, fetchFn);
+    try {
+      await api(opts.token, "POST", repoPath + "/git/refs",
+        { ref: "refs/heads/" + branch, sha: commit.sha }, fetchFn);
+    } catch (e) {
+      if (/already exists/i.test(e.message))
+        throw new Error("La branche " + branch + " existe déjà : arrêt, aucun écrasement ni force-push. Renomme la mission ou fusionne/ferme la PR existante dans GitHub.");
+      throw e;
+    }
+    var pr = await api(opts.token, "POST", repoPath + "/pulls", {
+      title: opts.prTitle || ("TON-DOT : " + (opts.mission || "mission")),
+      head: branch, base: base,
+      body: opts.prBody || "Proposition préparée par TON-DOT (agent développeur local).\n\n" +
+        "Diff approuvé par Broklin dans l'application avant envoi. Fusion réservée à Broklin."
+    }, fetchFn);
+    return { branch: branch, commitSha: commit.sha, prNumber: pr.number, prUrl: pr.html_url };
+  }
+
+  var apiOut = {
+    loadConfig: loadConfig, saveConfig: saveConfig,
+    storeToken: storeToken, loadToken: loadToken,
+    hasStoredToken: hasStoredToken, eraseToken: eraseToken,
+    requestDeviceCode: requestDeviceCode, pollOnce: pollOnce, refreshToken: refreshToken,
+    listInstalledRepos: listInstalledRepos,
+    slugMission: slugMission, branchForMission: branchForMission,
+    assertWritableBranch: assertWritableBranch, assertFilesWritable: assertFilesWritable,
+    assertRepoAllowed: assertRepoAllowed, createMissionPullRequest: createMissionPullRequest,
+    PERMISSIONS: ["Contents : lecture et écriture", "Pull requests : lecture et écriture",
+                  "Metadata : lecture (obligatoire)"]
+  };
+  global.TonDotGitHubWrite = apiOut;
+  if (typeof module !== "undefined" && module.exports) module.exports = apiOut;
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
 /* TON-DOT Finale — assistant personnel 100 % local. Aucun appel réseau applicatif. */
 const $=id=>document.getElementById(id);
 const today=new Date();
@@ -2963,6 +3280,102 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
   $("devCopy").onclick=async()=>{
     try{await navigator.clipboard.writeText($("devCode").value);msg("📋 Résultat copié.");}
     catch(e){msg("Copie impossible ici : sélectionne le texte manuellement.");}
+  };
+})();
+
+/* ===== v47 Lot 3 : écriture GitHub via GitHub App (device flow) =====
+   Branche tondot/<mission> + PR uniquement, approbation explicite,
+   jeton chiffré sur l'appareil, jamais main, jamais suppression. */
+(function(){
+  if(typeof document==="undefined"||!$("ghwConnect")||!window.TonDotGitHubWrite)return;
+  const W=window.TonDotGitHubWrite;
+  let sessionToken=null; /* en mémoire seulement, jamais persisté en clair */
+  let allowedRepos=[];
+  const status=t=>{$("ghwStatus").textContent=t;};
+  const result=t=>{$("ghwResult").textContent=t;};
+  const cfg=()=>W.saveConfig({clientId:$("ghwClientId").value,proxyUrl:$("ghwProxy").value});
+  const savedCfg=W.loadConfig();
+  $("ghwClientId").value=savedCfg.clientId;$("ghwProxy").value=savedCfg.proxyUrl;
+  if(W.hasStoredToken())status("🔒 Jeton chiffré présent sur l'appareil. Entre ton code personnel puis « Déverrouiller ».");
+  async function afterUnlock(tokenObj){
+    sessionToken=tokenObj.access_token;
+    allowedRepos=await W.listInstalledRepos(sessionToken);
+    status("✅ Connecté. Dépôts autorisés par ton installation : "+
+      (allowedRepos.map(r=>r.fullName).join(", ")||"aucun — installe l'App sur ton dépôt de démonstration (guide Lot 3)."));
+  }
+  $("ghwConnect").onclick=async()=>{
+    try{
+      const c=cfg();const code=$("ghwCode").value;
+      if(!code||code.length<6){status("⛔ Choisis d'abord un code personnel (6 caractères minimum) : il chiffrera le jeton sur l'appareil.");return;}
+      status("⏳ Demande de code à GitHub…");
+      const dc=await W.requestDeviceCode(c);
+      status("🔑 Ouvre "+dc.verificationUri+" et saisis ce code : "+dc.userCode+
+        " (valable "+Math.round(dc.expiresIn/60)+" min). J'attends ton autorisation…");
+      let interval=Math.max(5,dc.interval||5);
+      const deadline=Date.now()+dc.expiresIn*1000;
+      while(Date.now()<deadline){
+        await new Promise(r=>setTimeout(r,interval*1000));
+        const p=await W.pollOnce(c,dc.deviceCode);
+        if(p.state==="ok"){
+          await W.storeToken(p.token,code);
+          await afterUnlock(p.token);
+          result("✅ Jeton reçu et chiffré sur l'appareil. Il n'a été ni affiché ni envoyé ailleurs.");
+          return;
+        }
+        if(p.state==="slow_down")interval=Math.max(interval+5,p.interval||10);
+        if(p.state==="error"){status("❌ "+p.message);return;}
+      }
+      status("❌ Code expiré : recommence la connexion.");
+    }catch(e){status("❌ "+e.message);}
+  };
+  $("ghwUnlock").onclick=async()=>{
+    try{
+      const code=$("ghwCode").value;
+      let tok=await W.loadToken(code);
+      if(!tok){status("Aucun jeton stocké : connecte-toi d'abord.");return;}
+      if(tok.expires_at&&Date.now()>tok.expires_at-60000){
+        status("⏳ Jeton expiré, renouvellement…");
+        tok=await W.refreshToken(cfg(),tok);
+        await W.storeToken(tok,code);
+      }
+      await afterUnlock(tok);
+    }catch(e){status("❌ "+e.message);}
+  };
+  $("ghwDisconnect").onclick=()=>{
+    W.eraseToken();sessionToken=null;allowedRepos=[];
+    status("🧹 Jeton effacé de l'appareil. Pour révoquer complètement : GitHub → Settings → Applications → ton App → Revoke, ou désinstalle l'App du dépôt.");
+    result("");
+  };
+  $("ghwPublish").onclick=async()=>{
+    try{
+      if(!sessionToken){result("⛔ Aucun jeton déverrouillé : aucune écriture possible.");return;}
+      const target=$("ghwTarget").value.trim();
+      const m=target.match(/^([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+)$/);
+      if(!m){result("⛔ Écris le dépôt cible exact au format propriétaire/dépôt.");return;}
+      if(!$("ghwDemo").checked){result("⛔ Coche la confirmation dépôt de démonstration + diff vu. Rien n'a été écrit.");return;}
+      const saved=window.TonDotDev&&TonDotDev.loadMission();
+      if(!saved||!saved.mission||!saved.content){result("⛔ Aucune mission locale prête : décompose, propose et approuve d'abord dans l'Agent développeur.");return;}
+      const applied=saved.tasks&&saved.tasks.some(t=>t.etat==="applique");
+      const diffShown=!!(saved.proposal&&saved.proposal.diff)||applied;
+      if(!applied){result("⛔ Approuve d'abord la proposition dans l'Agent développeur (application à la copie locale). Rien n'a été écrit sur GitHub.");return;}
+      const allowed=allowedRepos.find(r=>r.fullName.toLowerCase()===target.toLowerCase());
+      result("⏳ Création branche + commit + Pull Request sur "+target+"…");
+      const out=await W.createMissionPullRequest({
+        token:sessionToken,owner:m[1],repo:m[2],
+        defaultBranch:allowed?allowed.defaultBranch:"main",
+        allowedRepos:allowedRepos,mission:saved.mission,
+        files:[{path:saved.filename||"exemple.js",content:saved.content}],
+        approved:true,diffShown:diffShown,
+        commitMessage:"TON-DOT : "+saved.mission,
+        prTitle:"TON-DOT : "+saved.mission,
+        prBody:"Proposition préparée par TON-DOT (agent développeur local, Qwen sur l'appareil).\n\n"+
+          "Mission : "+saved.mission+"\nFichier : "+(saved.filename||"exemple.js")+"\n\n"+
+          "Diff approuvé par Broklin dans l'application avant envoi. Fusion réservée à Broklin. Aucune suppression."
+      });
+      result("✅ Branche "+out.branch+" créée, commit "+out.commitSha.slice(0,7)+
+        ", Pull Request n°"+out.prNumber+" : "+out.prUrl+
+        "\nVérifie-la dans GitHub : la fusion reste ton geste.");
+    }catch(e){result("❌ "+e.message);}
   };
 })();
 

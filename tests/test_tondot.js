@@ -54,13 +54,13 @@ t('null refusé', validBackup(null)===false);
   // Sécurité statique
   t('CSP stricte présente', html.includes("script-src 'self'"));
   t('aucun appel réseau applicatif', !/XMLHttpRequest|WebSocket|sendBeacon/.test(js));
-  const allowed=['https://cdn.jsdelivr.net','https://huggingface.co','https://cdn-lfs.huggingface.co','https://cas-bridge.xethub.hf.co','https://*.xethub.hf.co','https://*.hf.co','https://*.cdn.hf.co','https://raw.githubusercontent.com','https://berry93400.github.io','https://api.github.com'];
+  const allowed=['https://cdn.jsdelivr.net','https://huggingface.co','https://cdn-lfs.huggingface.co','https://cas-bridge.xethub.hf.co','https://*.xethub.hf.co','https://*.hf.co','https://*.cdn.hf.co','https://raw.githubusercontent.com','https://berry93400.github.io','https://api.github.com','https://github.com','https://*.workers.dev'];
 let scrubbed=js+html; allowed.forEach(u=>{scrubbed=scrubbed.split(u).join('');});
 t('URLs externes limitées aux origines approuvées (modèle, GitHub lecture, PDF.js)', !/https?:\/\//.test(scrubbed.replace(/api\.github\.com|cdn\.jsdelivr\.net|raw\.githubusercontent\.com/g,'')));
   t('aucun eval exécuté (détection statique seule)', !/eval\(|new Function/.test(js.split('eval\\s').join('')));
   t('affichage en textContent', js.includes('textContent'));
   t('SW même origine uniquement', sw.includes('self.location.origin'));
-  t('cache v46', sw.includes('tondot-v46')&&sw.includes('dev-engine.js')&&sw.includes('github.js'));
+  t('cache v47', sw.includes('tondot-v47')&&sw.includes('dev-engine.js')&&sw.includes('github.js')&&sw.includes('github-write.js'));
 const ai=fs.readFileSync(path.join(__dirname,'..','ai.js'),'utf8');
 t('modèle exact Qwen2.5-0.5B q4f16', ai.includes('Qwen2.5-0.5B-Instruct-q4f16_1-MLC'));
 t('WebLLM épinglé 0.2.89', ai.includes('@mlc-ai/web-llm@0.2.89'));
@@ -114,8 +114,8 @@ t('fallback q4f32', ai.includes('q4f32_1-MLC'));
   t('mode dev : contexte 4096 + repli', aiSrc.includes('loadDev')&&aiSrc.includes('[4096, 2048, 1024]'));
   t('mode dev : sortie 600, température 0,15', aiSrc.includes('max_tokens: 600')&&aiSrc.includes('temperature: 0.15'));
   t('conversation inchangée : 120 tokens, 0,3', aiSrc.includes('max_tokens: 120')&&aiSrc.includes('temperature: 0.3'));
-  t('panneau Agent développeur présent', htmlSrc.includes('devPlan')&&htmlSrc.includes('dev-engine.js?v=46'));
-  t('version v46 affichée', htmlSrc.includes('Version : v46'));
+  t('panneau Agent développeur présent', htmlSrc.includes('devPlan')&&htmlSrc.includes('dev-engine.js?v=47'));
+  t('version v47 affichée', htmlSrc.includes('Version : v47'));
   const sample='function addition(a, b) {\n  return a - b;\n}\nfunction zero() { return 0; }\n';
   const tasks=Dev.decomposeDevMission('Corrige le bug dans addition','exemple.js');
   t('décomposition micro-tâches typées + critères', tasks.length===3&&tasks.every(x=>x.critere));
@@ -202,7 +202,7 @@ t('fallback q4f32', ai.includes('q4f32_1-MLC'));
     {path:'index.html',size:300},{path:'app.js',size:900},{path:'dev-engine.js',size:700},
     {path:'README.md',size:200},{path:'icon.png',size:50000}]};
   const contents={
-    'index.html':'<!DOCTYPE html>\n<script src="dev-engine.js?v=46"></script>\n<script src="app.js?v=46"></script>',
+    'index.html':'<!DOCTYPE html>\n<script src="dev-engine.js?v=47"></script>\n<script src="app.js?v=46"></script>',
     'app.js':'// Application principale\nfunction addition(a,b){return a+b;}\nfunction gererMemoire(){return 1;}',
     'dev-engine.js':'// Moteur agent développeur\nfunction decomposeDevMission(m){return [];}',
     'README.md':'# Démo\nProjet de démonstration local.'};
@@ -230,7 +230,8 @@ t('fallback q4f32', ai.includes('q4f32_1-MLC'));
   let limitMsg='';
   try{await GH.fetchTree('X','Y',{fetchFn:limited,storage:fake,force:true});}catch(e){limitMsg=e.message;}
   t('limite GitHub : message clair avec heure de reprise', /Limite GitHub atteinte/.test(limitMsg));
-  t('panneau index présent, lecture seule', htmlSrc.includes('ghIndex')&&htmlSrc.includes('github.js?v=46')&&!/Authorization/.test(appSrc));
+  t('panneau index présent, lecture seule', htmlSrc.includes('ghIndex')&&htmlSrc.includes('github.js?v=47')&&!/Authorization/.test(appSrc));
   console.log('\nRésultat LOT 12 : '+pass+' réussis, '+fail+' échoués');
   if(fail>0)process.exitCode=1;
 })();
+
