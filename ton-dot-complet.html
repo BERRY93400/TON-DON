@@ -219,7 +219,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
 <section class="view" id="view-assistant" style="display:none">
   <section class="card">
     <h2>🧠 IA locale (modèle sur l'appareil)</h2>
-    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v44 · build 2026-12-12 20:45</p>
+    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v45 · build 2026-12-12 21:41</p>
     <p class="empty" id="aiStorage" style="margin-top:2px">Stockage : —</p>
     <p class="empty" id="aiWebgpu" style="margin-top:2px">WebGPU : vérification…</p>
     <div id="aiJournal" class="empty" style="margin-top:6px;white-space:pre-line;font-size:12px;min-height:18px"></div>
@@ -423,7 +423,6 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
 
 <footer>TON-DOT Finale + IA locale — tes données restent sur ton appareil, aucun compte, aucun coût.</footer>
 <script>
-const WORKER_CODE = "/* TON-DOT \u2014 moteur IA locale dans un Web Worker d\u00e9di\u00e9.\n   Sur iOS/Safari, le t\u00e9l\u00e9chargement et le stockage des gros shards du mod\u00e8le\n   \u00e9chouent dans le thread principal (m\u00e9moire) ; un worker dispose de sa\n   propre m\u00e9moire et des acc\u00e8s synchrones OPFS. Aucune donn\u00e9e transmise :\n   seuls les fichiers publics du mod\u00e8le sont t\u00e9l\u00e9charg\u00e9s. */\nimport * as webllm from \"https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/lib/index.js\";\n\nconst handler = new webllm.WebWorkerMLCEngineHandler();\nself.onmessage = function (msg) { handler.onmessage(msg); };\n";
 /* TON-DOT — IA locale WebLLM (Qwen2.5-0.5B-Instruct-q4f16_1-MLC).
    Inférence 100 % sur l'appareil (WebGPU). Aucune conversation transmise :
    seuls les fichiers du modèle et du moteur sont téléchargés, une seule fois,
@@ -634,12 +633,32 @@ window.TonDotAI = (function () {
     if (name.endsWith(".wasm")) return "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/" + name;
     return "https://huggingface.co/mlc-ai/" + activeModel().id + "/resolve/main/" + name;
   }
-  /* Reprise propre après arrière-plan : le téléchargement attend le retour au premier plan. */
+  /* Reprise propre après arrière-plan : le téléchargement attend le retour au premier plan.
+     v45 correctif 4 : en quittant l'onglet/app, libérer le modèle WebLLM
+     (mémoire GPU) pour éviter qu'iOS tue la page ; rechargement automatique
+     au retour si le modèle était prêt. Jamais pendant un chargement ou une
+     génération (la proposition dev est persistée, rien n'est perdu). */
   let pageHidden = false;
+  let resumeOnVisible = false;
+  function releaseModelInBackground() {
+    if (!engine || status !== "ready" || generating) return;
+    resumeOnVisible = true;
+    const eng = engine; engine = null;
+    setStatus("off", "Modèle libéré en arrière-plan (mémoire) : rechargement automatique au retour.");
+    logStep("↪ Modèle libéré en arrière-plan (v45)");
+    try { if (eng.unload) { const p = eng.unload(); if (p && p.catch) p.catch(function () {}); } } catch (e) {}
+  }
   if (typeof document !== "undefined") document.addEventListener("visibilitychange", function () {
     pageHidden = document.hidden;
-    if (!pageHidden) logStep("↩ Retour au premier plan : reprise du téléchargement si en cours");
+    if (pageHidden) { releaseModelInBackground(); return; }
+    logStep("↩ Retour au premier plan : reprise du téléchargement si en cours");
+    if (resumeOnVisible) {
+      resumeOnVisible = false;
+      logStep("↩ Rechargement automatique du modèle après libération arrière-plan");
+      load();
+    }
   });
+  if (typeof window !== "undefined") window.addEventListener("pagehide", releaseModelInBackground);
   async function waitVisible() { while (pageHidden) await sleep(500); }
   const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 
@@ -955,7 +974,7 @@ window.TonDotAI = (function () {
 
 </script>
 <script>
-/* TON-DOT v44 — Moteur agent développeur, Lot 1 (100 % local, aucune écriture GitHub).
+/* TON-DOT v45 — Moteur agent développeur, Lot 1 (100 % local, aucune écriture GitHub).
    Principe : le modèle propose, le code dispose. Le modèle ne produit jamais un
    fichier libre : uniquement une opération JSON structurée (ancre exacte +
    remplacement), validée ici par du code déterministe avant tout affichage.
@@ -1297,14 +1316,38 @@ window.TonDotAI = (function () {
     try { (storage || global.localStorage).setItem(STORAGE_KEY, JSON.stringify(state)); return true; }
     catch (e) { return false; }
   }
+  /* v45 correctif 1 : la proposition validée (résultat + diff + étiquette)
+     est persistée AVEC la mission dès validation, pour survivre à la
+     fermeture de l'app. Forme vérifiée à la relecture : une proposition
+     corrompue est écartée, jamais réaffichée ni appliquée. */
+  function validProposal(p) {
+    return !!p && typeof p === "object" &&
+      typeof p.result === "string" && p.result.length <= MAX_FILE_CHARS &&
+      typeof p.diff === "string" && typeof p.label === "string" &&
+      typeof p.taskId === "string" && !detectSecret(p.result);
+  }
   function loadMission(storage) {
     try {
       var raw = (storage || global.localStorage).getItem(STORAGE_KEY);
       if (!raw) return null;
       var s = JSON.parse(raw);
       if (!s || !Array.isArray(s.tasks) || typeof s.mission !== "string") return null;
+      if (s.proposal && !validProposal(s.proposal)) s.proposal = null;
       return s;
     } catch (e) { return null; }
+  }
+  /* v45 correctif 2 (logique pure, testable) : approbation = écrire la copie
+     modifiée, cocher l'étape proposée et la vérification, effacer la
+     proposition. L'appelant persiste l'état IMMÉDIATEMENT après, avant
+     tout affichage ou analyse. Retourne false si rien à approuver. */
+  function approveProposal(state) {
+    if (!state || !validProposal(state.proposal)) return false;
+    state.content = state.proposal.result;
+    state.tasks.forEach(function (t) {
+      if (t.etat === "propose" || t.type === "verifier") t.etat = "applique";
+    });
+    state.proposal = null;
+    return true;
   }
   function clearMission(storage) {
     try { (storage || global.localStorage).removeItem(STORAGE_KEY); } catch (e) {}
@@ -1320,7 +1363,8 @@ window.TonDotAI = (function () {
     classifyTask: classifyTask, decomposeDevMission: decomposeDevMission,
     estimateTokens: estimateTokens, selectContext: selectContext,
     buildPrompt: buildPrompt, runMicroTask: runMicroTask,
-    saveMission: saveMission, loadMission: loadMission, clearMission: clearMission
+    saveMission: saveMission, loadMission: loadMission, clearMission: clearMission,
+    validProposal: validProposal, approveProposal: approveProposal
   };
   global.TonDotDev = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
@@ -2400,11 +2444,11 @@ if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch
 /* Exports pour les tests automatisés (Node), sans effet dans le navigateur */
 if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,computeStats:computeStats,taskStats:taskStats,projectProgress:projectProgress,planForGoal:planForGoal,validBackup:validBackup,validHistory:validHistory,addDays:addDays};}
 
-/* ===== v44 Lot 1 : Agent développeur local (moteur dev-engine.js) =====
+/* ===== v45 : Agent développeur local (moteur dev-engine.js) =====
    Copie locale uniquement, aucune écriture GitHub, approbation obligatoire. */
 (function(){
   if(typeof document==="undefined"||!$("devPlan"))return;
-  let devState=null;      /* {mission, filename, content, tasks} */
+  let devState=null;      /* {mission, filename, content, tasks, proposal} — proposal persistée (v45) */
   let devProposal=null;    /* {result, diff, op} en attente d'approbation */
   const msg=t=>{$("devMsg").textContent=t;};
   function renderTasks(){
@@ -2414,8 +2458,14 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
       " "+(i+1)+". ["+t.type+"] "+t.objectif+"\n    Critère : "+t.critere).join("\n");
   }
   function persist(){ if(devState&&window.TonDotDev)TonDotDev.saveMission(devState); }
-  function showProposal(p,label){
+  /* Correctif 1 : sauvegarder proposition + diff dans localStorage dès
+     validation, AVANT affichage — une fermeture immédiate ne perd rien. */
+  function showProposal(p,label,taskId){
     devProposal=p;
+    if(devState){
+      devState.proposal={result:p.result,diff:p.diff,op:p.op||null,label:label,taskId:taskId||"t2"};
+      persist();
+    }
     $("devDiff").textContent=label+"\n"+p.diff;
     $("devApprove").style.display="";$("devReject").style.display="";$("devCopy").style.display="none";
   }
@@ -2430,7 +2480,15 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
     $("devMission").value=saved.mission;$("devFilename").value=saved.filename||"exemple.js";
     $("devCode").value=saved.content||"";
     renderTasks();
-    msg("↩️ Mission reprise là où elle s'était arrêtée : « "+saved.mission+" ».");
+    /* Correctif 3 : proposition validée sauvegardée → réafficher le diff
+       avec Approuver/Refuser, SANS relancer le modèle. */
+    if(saved.proposal&&TonDotDev.validProposal(saved.proposal)){
+      showProposal({result:saved.proposal.result,diff:saved.proposal.diff,op:saved.proposal.op},
+        saved.proposal.label,saved.proposal.taskId);
+      msg("↩️ Mission reprise avec sa proposition validée : « "+saved.mission+" ». Diff réaffiché sans relancer le modèle — approuve ou refuse.");
+    }else{
+      msg("↩️ Mission reprise là où elle s'était arrêtée : « "+saved.mission+" ».");
+    }
   }
   $("devFile").onchange=async e=>{
     const f=e.target.files[0];if(!f)return;
@@ -2443,7 +2501,7 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
     const content=$("devCode").value;
     if(!mission){msg("Écris d'abord la mission.");return;}
     if(!content.trim()){msg("Colle ou importe le code de travail.");return;}
-    devState={mission:mission,filename:filename,content:content,
+    devState={mission:mission,filename:filename,content:content,proposal:null,
               tasks:TonDotDev.decomposeDevMission(mission,filename)};
     devState.tasks[0].etat="applique"; /* analyse statique immédiate */
     hideProposal();renderTasks();persist();
@@ -2466,8 +2524,8 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
       msg("❌ "+r.errors.join("\n")+"\nAucune modification appliquée.");
       return;
     }
-    task.etat="propose";renderTasks();persist();
-    showProposal(r,"🟡 Proposition validée par le moteur ("+r.attempts+" essai(s), contexte ~"+r.contextTokens+" tokens"+(r.contextTruncated?", budgété":"")+") — raison : "+(r.op.raison||"—"));
+    task.etat="propose";renderTasks();
+    showProposal(r,"🟡 Proposition validée par le moteur ("+r.attempts+" essai(s), contexte ~"+r.contextTokens+" tokens"+(r.contextTruncated?", budgété":"")+") — raison : "+(r.op.raison||"—"),task.id);
     msg("Vérifie le diff, puis approuve ou refuse. Rien n'est encore appliqué.");
   };
   $("devRename").onclick=()=>{
@@ -2478,19 +2536,20 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
     if(!r.ok){msg("❌ "+r.errors.join(" ; "));return;}
     const task=devState.tasks.find(t=>t.type==="renommer"&&t.etat==="a_faire");
     if(task)task.etat="propose";
-    renderTasks();persist();
+    renderTasks();
     showProposal({result:r.result,diff:TonDotDev.computeDiff(devState.content,r.result),op:r.op},
-      "🟡 Renommage déterministe (sans IA) : "+r.occurrences+" occurrence(s)");
+      "🟡 Renommage déterministe (sans IA) : "+r.occurrences+" occurrence(s)",task?task.id:"t2");
     msg("Vérifie le diff, puis approuve ou refuse.");
   };
   $("devApprove").onclick=()=>{
     if(!devProposal||!devState)return;
-    devState.content=devProposal.result;
+    /* Correctif 2 : écrire la copie, cocher l'étape ✅, sauvegarder l'état
+       AVANT tout le reste (affichage, analyse). */
+    if(!devState.proposal)devState.proposal={result:devProposal.result,diff:devProposal.diff,op:devProposal.op,label:"",taskId:"t2"};
+    if(!TonDotDev.approveProposal(devState))return;
     $("devCode").value=devState.content;
-    devState.tasks.forEach(t=>{if(t.etat==="propose")t.etat="applique";});
-    const verif=devState.tasks.find(t=>t.type==="verifier");
-    if(verif)verif.etat="applique";
-    hideProposal();renderTasks();persist();
+    persist();
+    hideProposal();renderTasks();
     $("devCopy").style.display="";
     msg("✅ Appliqué à la copie locale seulement.\n"+analyzeCode(devState.content,devState.filename)+
         "\nAucune écriture GitHub (lot 3, après ton autorisation).");
@@ -2498,6 +2557,7 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
   $("devReject").onclick=()=>{
     if(!devState)return;
     devState.tasks.forEach(t=>{if(t.etat==="propose")t.etat="a_faire";});
+    devState.proposal=null;
     hideProposal();renderTasks();persist();
     msg("❌ Proposition refusée, copie locale inchangée.");
   };

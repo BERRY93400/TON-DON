@@ -208,12 +208,32 @@ window.TonDotAI = (function () {
     if (name.endsWith(".wasm")) return "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/" + name;
     return "https://huggingface.co/mlc-ai/" + activeModel().id + "/resolve/main/" + name;
   }
-  /* Reprise propre après arrière-plan : le téléchargement attend le retour au premier plan. */
+  /* Reprise propre après arrière-plan : le téléchargement attend le retour au premier plan.
+     v45 correctif 4 : en quittant l'onglet/app, libérer le modèle WebLLM
+     (mémoire GPU) pour éviter qu'iOS tue la page ; rechargement automatique
+     au retour si le modèle était prêt. Jamais pendant un chargement ou une
+     génération (la proposition dev est persistée, rien n'est perdu). */
   let pageHidden = false;
+  let resumeOnVisible = false;
+  function releaseModelInBackground() {
+    if (!engine || status !== "ready" || generating) return;
+    resumeOnVisible = true;
+    const eng = engine; engine = null;
+    setStatus("off", "Modèle libéré en arrière-plan (mémoire) : rechargement automatique au retour.");
+    logStep("↪ Modèle libéré en arrière-plan (v45)");
+    try { if (eng.unload) { const p = eng.unload(); if (p && p.catch) p.catch(function () {}); } } catch (e) {}
+  }
   if (typeof document !== "undefined") document.addEventListener("visibilitychange", function () {
     pageHidden = document.hidden;
-    if (!pageHidden) logStep("↩ Retour au premier plan : reprise du téléchargement si en cours");
+    if (pageHidden) { releaseModelInBackground(); return; }
+    logStep("↩ Retour au premier plan : reprise du téléchargement si en cours");
+    if (resumeOnVisible) {
+      resumeOnVisible = false;
+      logStep("↩ Rechargement automatique du modèle après libération arrière-plan");
+      load();
+    }
   });
+  if (typeof window !== "undefined") window.addEventListener("pagehide", releaseModelInBackground);
   async function waitVisible() { while (pageHidden) await sleep(500); }
   const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 

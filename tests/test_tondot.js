@@ -60,7 +60,7 @@ t('URLs externes limitées aux origines approuvées (modèle, GitHub lecture, PD
   t('aucun eval exécuté (détection statique seule)', !/eval\(|new Function/.test(js.split('eval\\s').join('')));
   t('affichage en textContent', js.includes('textContent'));
   t('SW même origine uniquement', sw.includes('self.location.origin'));
-  t('cache v44', sw.includes('tondot-v44')&&sw.includes('dev-engine.js'));
+  t('cache v45', sw.includes('tondot-v45')&&sw.includes('dev-engine.js'));
 const ai=fs.readFileSync(path.join(__dirname,'..','ai.js'),'utf8');
 t('modèle exact Qwen2.5-0.5B q4f16', ai.includes('Qwen2.5-0.5B-Instruct-q4f16_1-MLC'));
 t('WebLLM épinglé 0.2.89', ai.includes('@mlc-ai/web-llm@0.2.89'));
@@ -114,8 +114,8 @@ t('fallback q4f32', ai.includes('q4f32_1-MLC'));
   t('mode dev : contexte 4096 + repli', aiSrc.includes('loadDev')&&aiSrc.includes('[4096, 2048, 1024]'));
   t('mode dev : sortie 600, température 0,15', aiSrc.includes('max_tokens: 600')&&aiSrc.includes('temperature: 0.15'));
   t('conversation inchangée : 120 tokens, 0,3', aiSrc.includes('max_tokens: 120')&&aiSrc.includes('temperature: 0.3'));
-  t('panneau Agent développeur présent', htmlSrc.includes('devPlan')&&htmlSrc.includes('dev-engine.js?v=44'));
-  t('version v44 affichée', htmlSrc.includes('Version : v44'));
+  t('panneau Agent développeur présent', htmlSrc.includes('devPlan')&&htmlSrc.includes('dev-engine.js?v=45'));
+  t('version v45 affichée', htmlSrc.includes('Version : v45'));
   const sample='function addition(a, b) {\n  return a - b;\n}\nfunction zero() { return 0; }\n';
   const tasks=Dev.decomposeDevMission('Corrige le bug dans addition','exemple.js');
   t('décomposition micro-tâches typées + critères', tasks.length===3&&tasks.every(x=>x.critere));
@@ -128,5 +128,41 @@ t('fallback q4f32', ai.includes('q4f32_1-MLC'));
   t('syntaxe cassée rejetée', !Dev.checkSyntax('function f( {').ok);
   t('renommage déterministe', Dev.renameExact(sample,'addition','somme').occurrences===1);
   console.log('\nRésultat LOT 10 : '+pass+' réussis, '+fail+' échoués');
+  if(fail>0)process.exitCode=1;
+})();
+
+/* ===== LOT 11 : correctifs v45 (persistance proposition, reprise, ordre) ===== */
+(function(){
+  const Dev=require('../dev-engine.js');
+  const appSrc=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+  const aiSrc2=fs.readFileSync(path.join(__dirname,'..','ai.js'),'utf8');
+  const store={}; const fake={getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=v;},removeItem:k=>{delete store[k];}};
+  const state={mission:'Corrige le bug dans addition',filename:'exemple.js',
+    content:'function addition(a, b) { return a - b; }',
+    tasks:Dev.decomposeDevMission('Corrige le bug dans addition','exemple.js'),proposal:null};
+  state.tasks[0].etat='applique'; state.tasks[1].etat='propose';
+  state.proposal={result:'function addition(a, b) { return a + b; }',
+    diff:'- return a - b;\n+ return a + b;',op:{type:'remplacer'},label:'🟡 Proposition validée',taskId:'t2'};
+  t('correctif 1 : proposition sauvegardée avec la mission', Dev.saveMission(state,fake)===true&&store['tondot-dev-mission'].includes('a + b'));
+  const resumed=Dev.loadMission(fake);
+  t('correctif 3 : reprise retrouve proposition + diff sans modèle', !!resumed.proposal&&resumed.proposal.diff.includes('+ return a + b;')&&resumed.tasks[1].etat==='propose');
+  const corrupt=JSON.parse(store['tondot-dev-mission']); corrupt.proposal={result:42};
+  store['tondot-dev-mission']=JSON.stringify(corrupt);
+  t('proposition corrompue écartée à la reprise', Dev.loadMission(fake).proposal===null);
+  t('correctif 2 : approbation écrit copie + coche étapes + efface proposition',
+    Dev.approveProposal(resumed)===true&&resumed.content.includes('a + b')&&
+    resumed.tasks[1].etat==='applique'&&resumed.tasks[2].etat==='applique'&&resumed.proposal===null);
+  t('approbation sans proposition refusée', Dev.approveProposal(resumed)===false);
+  const approveBlock=appSrc.slice(appSrc.indexOf('$("devApprove")'));
+  t('correctif 2 : persist() avant analyse/affichage dans Approuver',
+    approveBlock.indexOf('persist();')>-1&&approveBlock.indexOf('persist();')<approveBlock.indexOf('analyzeCode'));
+  t('correctif 1 : showProposal persiste avant affichage du diff',
+    appSrc.indexOf('devState.proposal={')<appSrc.indexOf('$("devDiff").textContent=label'));
+  t('correctif 3 : reprise réaffiche sans relancer le modèle',
+    appSrc.includes('Diff réaffiché sans relancer le modèle'));
+  t('correctif 4 : libération arrière-plan + rechargement au retour',
+    aiSrc2.includes('releaseModelInBackground')&&aiSrc2.includes('pagehide')&&aiSrc2.includes('resumeOnVisible'));
+  t('correctif 4 : jamais pendant génération', aiSrc2.includes('status !== "ready" || generating'));
+  console.log('\nRésultat LOT 11 : '+pass+' réussis, '+fail+' échoués');
   if(fail>0)process.exitCode=1;
 })();

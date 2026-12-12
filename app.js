@@ -1070,11 +1070,11 @@ if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch
 /* Exports pour les tests automatisés (Node), sans effet dans le navigateur */
 if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,computeStats:computeStats,taskStats:taskStats,projectProgress:projectProgress,planForGoal:planForGoal,validBackup:validBackup,validHistory:validHistory,addDays:addDays};}
 
-/* ===== v44 Lot 1 : Agent développeur local (moteur dev-engine.js) =====
+/* ===== v45 : Agent développeur local (moteur dev-engine.js) =====
    Copie locale uniquement, aucune écriture GitHub, approbation obligatoire. */
 (function(){
   if(typeof document==="undefined"||!$("devPlan"))return;
-  let devState=null;      /* {mission, filename, content, tasks} */
+  let devState=null;      /* {mission, filename, content, tasks, proposal} — proposal persistée (v45) */
   let devProposal=null;    /* {result, diff, op} en attente d'approbation */
   const msg=t=>{$("devMsg").textContent=t;};
   function renderTasks(){
@@ -1084,8 +1084,14 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
       " "+(i+1)+". ["+t.type+"] "+t.objectif+"\n    Critère : "+t.critere).join("\n");
   }
   function persist(){ if(devState&&window.TonDotDev)TonDotDev.saveMission(devState); }
-  function showProposal(p,label){
+  /* Correctif 1 : sauvegarder proposition + diff dans localStorage dès
+     validation, AVANT affichage — une fermeture immédiate ne perd rien. */
+  function showProposal(p,label,taskId){
     devProposal=p;
+    if(devState){
+      devState.proposal={result:p.result,diff:p.diff,op:p.op||null,label:label,taskId:taskId||"t2"};
+      persist();
+    }
     $("devDiff").textContent=label+"\n"+p.diff;
     $("devApprove").style.display="";$("devReject").style.display="";$("devCopy").style.display="none";
   }
@@ -1100,7 +1106,15 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
     $("devMission").value=saved.mission;$("devFilename").value=saved.filename||"exemple.js";
     $("devCode").value=saved.content||"";
     renderTasks();
-    msg("↩️ Mission reprise là où elle s'était arrêtée : « "+saved.mission+" ».");
+    /* Correctif 3 : proposition validée sauvegardée → réafficher le diff
+       avec Approuver/Refuser, SANS relancer le modèle. */
+    if(saved.proposal&&TonDotDev.validProposal(saved.proposal)){
+      showProposal({result:saved.proposal.result,diff:saved.proposal.diff,op:saved.proposal.op},
+        saved.proposal.label,saved.proposal.taskId);
+      msg("↩️ Mission reprise avec sa proposition validée : « "+saved.mission+" ». Diff réaffiché sans relancer le modèle — approuve ou refuse.");
+    }else{
+      msg("↩️ Mission reprise là où elle s'était arrêtée : « "+saved.mission+" ».");
+    }
   }
   $("devFile").onchange=async e=>{
     const f=e.target.files[0];if(!f)return;
@@ -1113,7 +1127,7 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
     const content=$("devCode").value;
     if(!mission){msg("Écris d'abord la mission.");return;}
     if(!content.trim()){msg("Colle ou importe le code de travail.");return;}
-    devState={mission:mission,filename:filename,content:content,
+    devState={mission:mission,filename:filename,content:content,proposal:null,
               tasks:TonDotDev.decomposeDevMission(mission,filename)};
     devState.tasks[0].etat="applique"; /* analyse statique immédiate */
     hideProposal();renderTasks();persist();
@@ -1136,8 +1150,8 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
       msg("❌ "+r.errors.join("\n")+"\nAucune modification appliquée.");
       return;
     }
-    task.etat="propose";renderTasks();persist();
-    showProposal(r,"🟡 Proposition validée par le moteur ("+r.attempts+" essai(s), contexte ~"+r.contextTokens+" tokens"+(r.contextTruncated?", budgété":"")+") — raison : "+(r.op.raison||"—"));
+    task.etat="propose";renderTasks();
+    showProposal(r,"🟡 Proposition validée par le moteur ("+r.attempts+" essai(s), contexte ~"+r.contextTokens+" tokens"+(r.contextTruncated?", budgété":"")+") — raison : "+(r.op.raison||"—"),task.id);
     msg("Vérifie le diff, puis approuve ou refuse. Rien n'est encore appliqué.");
   };
   $("devRename").onclick=()=>{
@@ -1148,19 +1162,20 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
     if(!r.ok){msg("❌ "+r.errors.join(" ; "));return;}
     const task=devState.tasks.find(t=>t.type==="renommer"&&t.etat==="a_faire");
     if(task)task.etat="propose";
-    renderTasks();persist();
+    renderTasks();
     showProposal({result:r.result,diff:TonDotDev.computeDiff(devState.content,r.result),op:r.op},
-      "🟡 Renommage déterministe (sans IA) : "+r.occurrences+" occurrence(s)");
+      "🟡 Renommage déterministe (sans IA) : "+r.occurrences+" occurrence(s)",task?task.id:"t2");
     msg("Vérifie le diff, puis approuve ou refuse.");
   };
   $("devApprove").onclick=()=>{
     if(!devProposal||!devState)return;
-    devState.content=devProposal.result;
+    /* Correctif 2 : écrire la copie, cocher l'étape ✅, sauvegarder l'état
+       AVANT tout le reste (affichage, analyse). */
+    if(!devState.proposal)devState.proposal={result:devProposal.result,diff:devProposal.diff,op:devProposal.op,label:"",taskId:"t2"};
+    if(!TonDotDev.approveProposal(devState))return;
     $("devCode").value=devState.content;
-    devState.tasks.forEach(t=>{if(t.etat==="propose")t.etat="applique";});
-    const verif=devState.tasks.find(t=>t.type==="verifier");
-    if(verif)verif.etat="applique";
-    hideProposal();renderTasks();persist();
+    persist();
+    hideProposal();renderTasks();
     $("devCopy").style.display="";
     msg("✅ Appliqué à la copie locale seulement.\n"+analyzeCode(devState.content,devState.filename)+
         "\nAucune écriture GitHub (lot 3, après ton autorisation).");
@@ -1168,6 +1183,7 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
   $("devReject").onclick=()=>{
     if(!devState)return;
     devState.tasks.forEach(t=>{if(t.etat==="propose")t.etat="a_faire";});
+    devState.proposal=null;
     hideProposal();renderTasks();persist();
     msg("❌ Proposition refusée, copie locale inchangée.");
   };

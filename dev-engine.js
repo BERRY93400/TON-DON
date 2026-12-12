@@ -1,4 +1,4 @@
-/* TON-DOT v44 — Moteur agent développeur, Lot 1 (100 % local, aucune écriture GitHub).
+/* TON-DOT v45 — Moteur agent développeur, Lot 1 (100 % local, aucune écriture GitHub).
    Principe : le modèle propose, le code dispose. Le modèle ne produit jamais un
    fichier libre : uniquement une opération JSON structurée (ancre exacte +
    remplacement), validée ici par du code déterministe avant tout affichage.
@@ -340,14 +340,38 @@
     try { (storage || global.localStorage).setItem(STORAGE_KEY, JSON.stringify(state)); return true; }
     catch (e) { return false; }
   }
+  /* v45 correctif 1 : la proposition validée (résultat + diff + étiquette)
+     est persistée AVEC la mission dès validation, pour survivre à la
+     fermeture de l'app. Forme vérifiée à la relecture : une proposition
+     corrompue est écartée, jamais réaffichée ni appliquée. */
+  function validProposal(p) {
+    return !!p && typeof p === "object" &&
+      typeof p.result === "string" && p.result.length <= MAX_FILE_CHARS &&
+      typeof p.diff === "string" && typeof p.label === "string" &&
+      typeof p.taskId === "string" && !detectSecret(p.result);
+  }
   function loadMission(storage) {
     try {
       var raw = (storage || global.localStorage).getItem(STORAGE_KEY);
       if (!raw) return null;
       var s = JSON.parse(raw);
       if (!s || !Array.isArray(s.tasks) || typeof s.mission !== "string") return null;
+      if (s.proposal && !validProposal(s.proposal)) s.proposal = null;
       return s;
     } catch (e) { return null; }
+  }
+  /* v45 correctif 2 (logique pure, testable) : approbation = écrire la copie
+     modifiée, cocher l'étape proposée et la vérification, effacer la
+     proposition. L'appelant persiste l'état IMMÉDIATEMENT après, avant
+     tout affichage ou analyse. Retourne false si rien à approuver. */
+  function approveProposal(state) {
+    if (!state || !validProposal(state.proposal)) return false;
+    state.content = state.proposal.result;
+    state.tasks.forEach(function (t) {
+      if (t.etat === "propose" || t.type === "verifier") t.etat = "applique";
+    });
+    state.proposal = null;
+    return true;
   }
   function clearMission(storage) {
     try { (storage || global.localStorage).removeItem(STORAGE_KEY); } catch (e) {}
@@ -363,7 +387,8 @@
     classifyTask: classifyTask, decomposeDevMission: decomposeDevMission,
     estimateTokens: estimateTokens, selectContext: selectContext,
     buildPrompt: buildPrompt, runMicroTask: runMicroTask,
-    saveMission: saveMission, loadMission: loadMission, clearMission: clearMission
+    saveMission: saveMission, loadMission: loadMission, clearMission: clearMission,
+    validProposal: validProposal, approveProposal: approveProposal
   };
   global.TonDotDev = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
