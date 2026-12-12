@@ -11,7 +11,7 @@
 <title>TON-DOT — Assistant personnel</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-photo-192.png">
-<link rel="stylesheet" href="style.css?v=43">
+<link rel="stylesheet" href="style.css?v=44">
 </head>
 <body>
 <header>
@@ -157,7 +157,7 @@
 <section class="view" id="view-assistant" style="display:none">
   <section class="card">
     <h2>🧠 IA locale (modèle sur l'appareil)</h2>
-    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v43 · build 2026-12-12 00:52</p>
+    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v44 · build 2026-12-12 20:45</p>
     <p class="empty" id="aiStorage" style="margin-top:2px">Stockage : —</p>
     <p class="empty" id="aiWebgpu" style="margin-top:2px">WebGPU : vérification…</p>
     <div id="aiJournal" class="empty" style="margin-top:6px;white-space:pre-line;font-size:12px;min-height:18px"></div>
@@ -207,6 +207,29 @@
       <button id="codeAnalyze">🔍 Analyser</button>
       <label class="ghost small" style="cursor:pointer">📂 Importer un fichier<input type="file" id="codeFile" accept=".js,.html,.css,.py,.json,.txt,.md" style="display:none"></label>
     </div>
+  </section>
+  <section class="card">
+    <h2>🛠️ Agent développeur (Lot 1, local)</h2>
+    <p class="empty">Mission de code sur une <strong>copie locale</strong> : découpage en micro-tâches, proposition validée par le moteur (ancre exacte, syntaxe, aucun secret), diff affiché. <strong>Rien n'est appliqué sans ton approbation, aucune écriture GitHub.</strong> Génération : modèle qualité 1,5 Md requis.</p>
+    <input class="action-input" id="devMission" placeholder="Mission : ex. corrige le bug dans addition" maxlength="300" style="width:100%">
+    <div class="row" style="margin-top:8px">
+      <input class="action-input" id="devFilename" placeholder="Nom du fichier (ex. exemple.js)" value="exemple.js">
+      <label class="ghost small" style="cursor:pointer">📂 Importer<input type="file" id="devFile" accept=".js,.html,.css,.py,.json,.txt,.md" style="display:none"></label>
+    </div>
+    <textarea id="devCode" rows="8" style="width:100%;margin-top:8px" placeholder="Colle le code de travail ici (copie locale, l'original n'est jamais touché)…"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button id="devPlan">🧩 Décomposer</button>
+      <button id="devRun" class="ghost">▶️ Proposer (IA locale)</button>
+      <button id="devRename" class="ghost">✏️ Renommer…</button>
+    </div>
+    <div id="devTasks" class="empty" style="margin-top:8px;white-space:pre-line"></div>
+    <pre id="devDiff" class="empty" style="white-space:pre-wrap;margin-top:8px"></pre>
+    <div class="row" style="margin-top:8px">
+      <button id="devApprove" style="display:none">✅ Approuver et appliquer à la copie</button>
+      <button id="devReject" class="ghost" style="display:none">❌ Refuser</button>
+      <button id="devCopy" class="ghost" style="display:none">📋 Copier le résultat</button>
+    </div>
+    <p class="empty" id="devMsg" style="margin-top:8px"></p>
   </section>
   <section class="card">
     <h2>🐙 GitHub (lecture seule)</h2>
@@ -337,7 +360,8 @@
 </nav>
 
 <footer>TON-DOT Finale + IA locale — tes données restent sur ton appareil, aucun compte, aucun coût.</footer>
-<script src="ai.js?v=43" defer></script>
-<script src="app.js?v=43" defer></script>
+<script src="ai.js?v=44" defer></script>
+<script src="dev-engine.js?v=44" defer></script>
+<script src="app.js?v=44" defer></script>
 </body>
 </html>

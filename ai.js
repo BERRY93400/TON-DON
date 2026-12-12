@@ -26,6 +26,7 @@ window.TonDotAI = (function () {
     if (el) el.textContent = "Stockage : " + text;
   }
   let usedBackend = "—";
+  let contextSize = 1024; /* v44 : 1024 conversation, 4096 mode dev (repli 2048/1024) */
   let loadStats = { ms: 0, fromCache: false };
   let lastGenStats = { tokens: 0, ms: 0 };
   function setWebgpuLine(ok, f16) {
@@ -300,7 +301,8 @@ window.TonDotAI = (function () {
     }
   }
 
-  async function load(progressCb) {
+  async function load(progressCb, ctxSize) {
+    if (ctxSize) contextSize = ctxSize;
     if (status === "ready" && engine) return true;
     const loadStart = Date.now();
     const gpu = await checkWebGPU();
@@ -308,7 +310,7 @@ window.TonDotAI = (function () {
     activeModelId = modelKey === "quality" ? MODELS.quality.id : ((gpu.diag && !gpu.diag.f16) ? "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" : MODEL_ID);
     try {
       lastStage = "vérification réseau";
-      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v40)");
+      setStatus("loading", "Vérification de l accès aux fichiers du modèle… (correctif v43)");
       const pf = await preflight();
       if (!pf.ok) { setStatus("error", "Téléchargement impossible : " + pf.detail + ". L'assistant à règles reste actif ; touche « Réessayer » pour relancer."); return false; }
       lastStage = "chargement du moteur WebLLM";
@@ -340,7 +342,7 @@ window.TonDotAI = (function () {
         const appConfigW = Object.assign({}, webllm.prebuiltAppConfig, { cacheBackend: "opfs" });
         engine = await webllm.CreateWebWorkerMLCEngine(worker, activeModelId, {
           appConfig: appConfigW, initProgressCallback: progress("opfs-worker", 1)
-        }, { context_window_size: 1024 });
+        }, { context_window_size: contextSize });
         logStep("✓ Moteur démarré (worker + OPFS)");
         usedBackend = "opfs-worker"; setStorageLine(usedBackend); setWebgpuLine(true);
       } catch (e) { lastErr = e; engine = null; logStep("✗ Worker : " + (e && e.name ? e.name + " — " : "") + (e && e.message ? e.message : e)); }
@@ -350,7 +352,7 @@ window.TonDotAI = (function () {
             const appConfig = Object.assign({}, webllm.prebuiltAppConfig, { cacheBackend: backend });
             engine = await webllm.CreateMLCEngine(activeModelId, {
               appConfig: appConfig, initProgressCallback: progress(backend, attempt)
-            }, { context_window_size: 1024 });
+            }, { context_window_size: contextSize });
           } catch (e) {
             lastErr = e; engine = null;
             logStep("✗ Moteur " + backend + " essai " + attempt + " : " + (e && e.name ? e.name + " — " : "") + (e && e.message ? e.message : e));
@@ -366,7 +368,7 @@ window.TonDotAI = (function () {
         const appConfig2 = Object.assign({}, webllm.prebuiltAppConfig, { cacheBackend: "opfs" });
         engine = await webllm.CreateWebWorkerMLCEngine(worker2, activeModelId, {
           appConfig: appConfig2, initProgressCallback: progress("opfs-worker-repli", 1)
-        }, { context_window_size: 1024 });
+        }, { context_window_size: contextSize });
         usedBackend = "opfs-worker-repli";
       }
       loadStats.ms = Date.now() - loadStart;
@@ -448,6 +450,47 @@ window.TonDotAI = (function () {
     } finally { generating = false; }
   }
 
+  /* ===== v44 Lot 1 : mode développement (moteur agent local) =====
+     Contexte 4096, sortie 600 tokens, température 0,15, mode qualité 1,5B
+     imposé. Le mode conversation (1024 / 120 tokens / 0,3) est inchangé :
+     loadDev recharge le moteur en contexte dev, load() le ramène ensuite. */
+  async function loadDev(progressCb) {
+    if (modelKey !== "quality") {
+      setStatus("error", "Mode développement : active d'abord le mode qualité (modèle 1,5 Md). Le 0,5 Md est trop faible pour coder, je refuse de simuler.");
+      return false;
+    }
+    if (status === "ready" && engine && contextSize >= 4096) return true;
+    await unload();
+    for (const ctx of [4096, 2048, 1024]) {
+      logStep("Mode dev : essai contexte " + ctx + " tokens");
+      const ok = await load(progressCb, ctx);
+      if (ok) { logStep("✓ Mode dev prêt (contexte " + ctx + ")"); return true; }
+      await unload();
+    }
+    setStatus("error", "Mode développement impossible sur cet appareil (mémoire). L'assistant et le mode conversation restent disponibles.");
+    return false;
+  }
+
+  async function generateDev(messages, onToken) {
+    if (!engine || status !== "ready") throw new Error("IA locale non prête (mode dev)");
+    if (modelKey !== "quality") throw new Error("Mode dev réservé au modèle 1,5 Md");
+    generating = true;
+    let full = "";
+    try {
+      const stream = await engine.chat.completions.create({
+        messages: messages, stream: true, temperature: 0.15, top_p: 0.9, max_tokens: 600, repetition_penalty: 1.05
+      });
+      const genStart = Date.now(); let tokenCount = 0;
+      for await (const chunk of stream) {
+        const delta = (chunk.choices && chunk.choices[0] && chunk.choices[0].delta && chunk.choices[0].delta.content) || "";
+        if (delta) { tokenCount++; full += delta; if (onToken) onToken(full); }
+        if (chunk.usage && chunk.usage.completion_tokens) tokenCount = chunk.usage.completion_tokens;
+      }
+      lastGenStats = { tokens: tokenCount, ms: Date.now() - genStart };
+      return full;
+    } finally { generating = false; }
+  }
+
   return {
     MODEL_ID: MODEL_ID, MODEL_SIZE_MB: MODEL_SIZE_MB, VRAM_MB: VRAM_MB, WEBLLM_URL: WEBLLM_URL,
     getStatus: function () { return status; },
@@ -478,6 +521,8 @@ window.TonDotAI = (function () {
     getActiveModelId: function () { return activeModelId; },
     checkWebGPU: checkWebGPU, modelCached: modelCached,
     load: load, unload: unload, deleteModel: deleteModel,
-    cancel: cancel, generate: generate
+    cancel: cancel, generate: generate,
+    loadDev: loadDev, generateDev: generateDev,
+    getContextSize: function () { return contextSize; }
   };
 })();

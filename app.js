@@ -1069,3 +1069,110 @@ setInterval(checkReminders,60000);
 if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{});}
 /* Exports pour les tests automatisés (Node), sans effet dans le navigateur */
 if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,computeStats:computeStats,taskStats:taskStats,projectProgress:projectProgress,planForGoal:planForGoal,validBackup:validBackup,validHistory:validHistory,addDays:addDays};}
+
+/* ===== v44 Lot 1 : Agent développeur local (moteur dev-engine.js) =====
+   Copie locale uniquement, aucune écriture GitHub, approbation obligatoire. */
+(function(){
+  if(typeof document==="undefined"||!$("devPlan"))return;
+  let devState=null;      /* {mission, filename, content, tasks} */
+  let devProposal=null;    /* {result, diff, op} en attente d'approbation */
+  const msg=t=>{$("devMsg").textContent=t;};
+  function renderTasks(){
+    if(!devState){$("devTasks").textContent="";return;}
+    $("devTasks").textContent=devState.tasks.map((t,i)=>
+      (t.etat==="applique"?"✅":t.etat==="propose"?"🟡":t.etat==="echoue"?"❌":"⬜")+
+      " "+(i+1)+". ["+t.type+"] "+t.objectif+"\n    Critère : "+t.critere).join("\n");
+  }
+  function persist(){ if(devState&&window.TonDotDev)TonDotDev.saveMission(devState); }
+  function showProposal(p,label){
+    devProposal=p;
+    $("devDiff").textContent=label+"\n"+p.diff;
+    $("devApprove").style.display="";$("devReject").style.display="";$("devCopy").style.display="none";
+  }
+  function hideProposal(){
+    devProposal=null;$("devDiff").textContent="";
+    $("devApprove").style.display="none";$("devReject").style.display="none";
+  }
+  /* Reprise de mission interrompue */
+  const saved=window.TonDotDev&&TonDotDev.loadMission();
+  if(saved&&saved.mission){
+    devState=saved;
+    $("devMission").value=saved.mission;$("devFilename").value=saved.filename||"exemple.js";
+    $("devCode").value=saved.content||"";
+    renderTasks();
+    msg("↩️ Mission reprise là où elle s'était arrêtée : « "+saved.mission+" ».");
+  }
+  $("devFile").onchange=async e=>{
+    const f=e.target.files[0];if(!f)return;
+    $("devCode").value=await f.text();$("devFilename").value=f.name;
+    msg("📂 « "+f.name+" » chargé en copie locale. L'original n'est pas touché.");
+  };
+  $("devPlan").onclick=()=>{
+    const mission=$("devMission").value.trim();
+    const filename=$("devFilename").value.trim()||"exemple.js";
+    const content=$("devCode").value;
+    if(!mission){msg("Écris d'abord la mission.");return;}
+    if(!content.trim()){msg("Colle ou importe le code de travail.");return;}
+    devState={mission:mission,filename:filename,content:content,
+              tasks:TonDotDev.decomposeDevMission(mission,filename)};
+    devState.tasks[0].etat="applique"; /* analyse statique immédiate */
+    hideProposal();renderTasks();persist();
+    msg("🧩 Mission décomposée.\n"+analyzeCode(content,filename));
+  };
+  $("devRun").onclick=async()=>{
+    if(!devState){msg("Décompose d'abord la mission.");return;}
+    const task=devState.tasks.find(t=>t.etat==="a_faire"&&t.type!=="verifier");
+    if(!task){msg("Aucune micro-tâche en attente.");return;}
+    if(!TonDotAI.isQuality()){msg("⛔ Active le mode qualité (1,5 Md) ci-dessus : le 0,5 Md est trop faible pour coder.");return;}
+    msg("⏳ Chargement du mode dev (contexte élargi)…");
+    const ok=await TonDotAI.loadDev();
+    if(!ok){msg("⛔ Mode dev indisponible (voir journal IA ci-dessus). Rien n'a été modifié.");return;}
+    msg("⏳ Génération encadrée en cours (contexte "+TonDotAI.getContextSize()+" tokens)…");
+    const r=await TonDotDev.runMicroTask(task,devState.filename,devState.content,
+      messages=>TonDotAI.generateDev(messages),
+      step=>msg("⏳ "+step));
+    if(!r.ok){
+      task.etat="echoue";renderTasks();persist();
+      msg("❌ "+r.errors.join("\n")+"\nAucune modification appliquée.");
+      return;
+    }
+    task.etat="propose";renderTasks();persist();
+    showProposal(r,"🟡 Proposition validée par le moteur ("+r.attempts+" essai(s), contexte ~"+r.contextTokens+" tokens"+(r.contextTruncated?", budgété":"")+") — raison : "+(r.op.raison||"—"));
+    msg("Vérifie le diff, puis approuve ou refuse. Rien n'est encore appliqué.");
+  };
+  $("devRename").onclick=()=>{
+    if(!devState){msg("Décompose d'abord la mission.");return;}
+    const m=devState.mission.match(/renomm\w*\s+([A-Za-z_$][\w$]*)\s+en\s+([A-Za-z_$][\w$]*)/i);
+    if(!m){msg("Écris la mission sous la forme : renomme ancienNom en nouveauNom");return;}
+    const r=TonDotDev.renameExact(devState.content,m[1],m[2]);
+    if(!r.ok){msg("❌ "+r.errors.join(" ; "));return;}
+    const task=devState.tasks.find(t=>t.type==="renommer"&&t.etat==="a_faire");
+    if(task)task.etat="propose";
+    renderTasks();persist();
+    showProposal({result:r.result,diff:TonDotDev.computeDiff(devState.content,r.result),op:r.op},
+      "🟡 Renommage déterministe (sans IA) : "+r.occurrences+" occurrence(s)");
+    msg("Vérifie le diff, puis approuve ou refuse.");
+  };
+  $("devApprove").onclick=()=>{
+    if(!devProposal||!devState)return;
+    devState.content=devProposal.result;
+    $("devCode").value=devState.content;
+    devState.tasks.forEach(t=>{if(t.etat==="propose")t.etat="applique";});
+    const verif=devState.tasks.find(t=>t.type==="verifier");
+    if(verif)verif.etat="applique";
+    hideProposal();renderTasks();persist();
+    $("devCopy").style.display="";
+    msg("✅ Appliqué à la copie locale seulement.\n"+analyzeCode(devState.content,devState.filename)+
+        "\nAucune écriture GitHub (lot 3, après ton autorisation).");
+  };
+  $("devReject").onclick=()=>{
+    if(!devState)return;
+    devState.tasks.forEach(t=>{if(t.etat==="propose")t.etat="a_faire";});
+    hideProposal();renderTasks();persist();
+    msg("❌ Proposition refusée, copie locale inchangée.");
+  };
+  $("devCopy").onclick=async()=>{
+    try{await navigator.clipboard.writeText($("devCode").value);msg("📋 Résultat copié.");}
+    catch(e){msg("Copie impossible ici : sélectionne le texte manuellement.");}
+  };
+})();

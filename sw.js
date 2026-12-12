@@ -1,5 +1,5 @@
-const CACHE = "tondot-v43";
-const ASSETS = ["./", "index.html", "style.css", "app.js", "ai.js", "ai-worker.js", "manifest.webmanifest", "icon-photo-192.png", "icon-photo-512.png", "assets/accueil.jpg"];
+const CACHE = "tondot-v44";
+const ASSETS = ["./", "index.html", "style.css", "app.js", "ai.js", "dev-engine.js", "ai-worker.js", "manifest.webmanifest", "icon-photo-192.png", "icon-photo-512.png", "assets/accueil.jpg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)));
@@ -57,7 +57,7 @@ self.addEventListener("fetch", (event) => {
   }
   if (reqUrl.origin !== self.location.origin) return;
   /* Code et page : réseau d'abord (jamais de vieux JS), cache en secours hors ligne. */
-  if (/\.(html|js|css)(\?|$)/.test(url.pathname + url.search) || url.pathname.endsWith("/")) {
+  if (/\.(html|js|css)(\?|$)/.test(reqUrl.pathname + reqUrl.search) || reqUrl.pathname.endsWith("/")) {
     event.respondWith(
       fetch(event.request).then((response) => {
         if (response && response.ok) { const copy = response.clone(); caches.open(CACHE).then((cache) => cache.put(event.request, copy)); }

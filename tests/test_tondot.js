@@ -60,7 +60,7 @@ t('URLs externes limitées aux origines approuvées (modèle, GitHub lecture, PD
   t('aucun eval exécuté (détection statique seule)', !/eval\(|new Function/.test(js.split('eval\\s').join('')));
   t('affichage en textContent', js.includes('textContent'));
   t('SW même origine uniquement', sw.includes('self.location.origin'));
-  t('cache v7', sw.includes('tondot-v43'));
+  t('cache v44', sw.includes('tondot-v44')&&sw.includes('dev-engine.js'));
 const ai=fs.readFileSync(path.join(__dirname,'..','ai.js'),'utf8');
 t('modèle exact Qwen2.5-0.5B q4f16', ai.includes('Qwen2.5-0.5B-Instruct-q4f16_1-MLC'));
 t('WebLLM épinglé 0.2.89', ai.includes('@mlc-ai/web-llm@0.2.89'));
@@ -103,5 +103,30 @@ t('fallback q4f32', ai.includes('q4f32_1-MLC'));
   t('PDF local présent', src.includes('extractPdfText')&&src.includes('pdfjs'));
   t('commit préparé jamais automatique', src.includes('prepareCommit')&&src.includes('jamais automatiquement'));
   console.log('\nRésultat LOT 9 : '+pass+' réussis, '+fail+' échoués');
+  if(fail>0)process.exitCode=1;
+})();
+
+/* ===== LOT 10 : moteur agent développeur v44 (dev-engine.js) ===== */
+(async()=>{
+  const Dev=require('../dev-engine.js');
+  const aiSrc=fs.readFileSync(path.join(__dirname,'..','ai.js'),'utf8');
+  const htmlSrc=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+  t('mode dev : contexte 4096 + repli', aiSrc.includes('loadDev')&&aiSrc.includes('[4096, 2048, 1024]'));
+  t('mode dev : sortie 600, température 0,15', aiSrc.includes('max_tokens: 600')&&aiSrc.includes('temperature: 0.15'));
+  t('conversation inchangée : 120 tokens, 0,3', aiSrc.includes('max_tokens: 120')&&aiSrc.includes('temperature: 0.3'));
+  t('panneau Agent développeur présent', htmlSrc.includes('devPlan')&&htmlSrc.includes('dev-engine.js?v=44'));
+  t('version v44 affichée', htmlSrc.includes('Version : v44'));
+  const sample='function addition(a, b) {\n  return a - b;\n}\nfunction zero() { return 0; }\n';
+  const tasks=Dev.decomposeDevMission('Corrige le bug dans addition','exemple.js');
+  t('décomposition micro-tâches typées + critères', tasks.length===3&&tasks.every(x=>x.critere));
+  /* Sortie modèle SIMULÉE : teste le moteur, pas le modèle réel (iPhone). */
+  const sim=async()=>'{"type":"remplacer","fichier":"exemple.js","ancre":"  return a - b;","nouveau":"  return a + b;","raison":"bug"}';
+  const r=await Dev.runMicroTask(tasks[1],'exemple.js',sample,sim);
+  t('micro-tâche simulée : diff valide', r.ok&&r.diff.includes('+   return a + b;'));
+  t('ancre non unique rejetée', !Dev.validateOperation({type:'remplacer',fichier:'exemple.js',ancre:'return',nouveau:'x'},sample,'exemple.js').ok);
+  t('secret rejeté', !Dev.validateOperation({type:'ajouter_fin',fichier:'exemple.js',code:'const k="ghp_1234567890";'},sample,'exemple.js').ok);
+  t('syntaxe cassée rejetée', !Dev.checkSyntax('function f( {').ok);
+  t('renommage déterministe', Dev.renameExact(sample,'addition','somme').occurrences===1);
+  console.log('\nRésultat LOT 10 : '+pass+' réussis, '+fail+' échoués');
   if(fail>0)process.exitCode=1;
 })();
