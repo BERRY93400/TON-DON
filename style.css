@@ -58,3 +58,20 @@ li.done .check{background:var(--ok);border-color:var(--ok)}
 .tab.active{color:var(--accent)}
 footer{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
 @media (max-width:380px){.stats{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}}
+/* v48 — correctif affichage mobile : aucun débordement horizontal.
+   Cause (captures iPhone 23:09) : rangées flex sans retour à la ligne et
+   éléments à largeur minimale incompressible (boutons, champs, diff). */
+html,body{max-width:100%;overflow-x:hidden}
+img,video,canvas,svg{max-width:100%}
+.card,.banner,.proj,.msg{min-width:0;max-width:100%;overflow-wrap:anywhere}
+p,li,.txt,.empty,.note-body,.big-action{overflow-wrap:anywhere}
+pre,code{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;overflow-x:auto}
+textarea,input,select{max-width:100%;min-width:0}
+.row{flex-wrap:wrap;min-width:0}
+.row>*{min-width:0;flex:1 1 auto}
+.row button,.row label{flex:1 1 140px;overflow-wrap:anywhere}
+button{max-width:100%;overflow-wrap:anywhere}
+.grid2{grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr))}
+.stats{grid-template-columns:repeat(auto-fit,minmax(min(64px,100%),1fr))}
+.tabbar{max-width:100vw}
+.tab{min-width:0;flex:1 1 0}

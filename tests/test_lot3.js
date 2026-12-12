@@ -113,7 +113,7 @@ function t(name,cond){if(cond){pass++;console.log('OK  ',name);}else{fail++;cons
   /* Aucun secret dans le code livré, panneau présent */
   const writeSrc=fs.readFileSync(path.join(__dirname,'..','github-write.js'),'utf8');
   t('lot3 : aucun client_secret ni jeton codé en dur', !/client_secret\s*[:=]\s*['"][^'"]+['"]/.test(writeSrc)&&!/gh[opusr]_[A-Za-z0-9]{20,}/.test(writeSrc+htmlSrc+js));
-  t('lot3 : panneau écriture présent v47', htmlSrc.includes('ghwConnect')&&htmlSrc.includes('github-write.js?v=47')&&htmlSrc.includes('jamais main'));
+  t('lot3 : panneau écriture présent v48', htmlSrc.includes('ghwConnect')&&htmlSrc.includes('github-write.js?v=48')&&htmlSrc.includes('jamais main'));
   console.log('\nRésultat LOT 13 : '+pass+' réussis, '+fail+' échoués');
   if(fail>0)process.exitCode=1;
 })();
