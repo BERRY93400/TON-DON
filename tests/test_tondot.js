@@ -60,7 +60,7 @@ t('URLs externes limitées aux origines approuvées (modèle, GitHub lecture, PD
   t('aucun eval exécuté (détection statique seule)', !/eval\(|new Function/.test(js.split('eval\\s').join('')));
   t('affichage en textContent', js.includes('textContent'));
   t('SW même origine uniquement', sw.includes('self.location.origin'));
-  t('cache v45', sw.includes('tondot-v45')&&sw.includes('dev-engine.js'));
+  t('cache v46', sw.includes('tondot-v46')&&sw.includes('dev-engine.js')&&sw.includes('github.js'));
 const ai=fs.readFileSync(path.join(__dirname,'..','ai.js'),'utf8');
 t('modèle exact Qwen2.5-0.5B q4f16', ai.includes('Qwen2.5-0.5B-Instruct-q4f16_1-MLC'));
 t('WebLLM épinglé 0.2.89', ai.includes('@mlc-ai/web-llm@0.2.89'));
@@ -114,8 +114,8 @@ t('fallback q4f32', ai.includes('q4f32_1-MLC'));
   t('mode dev : contexte 4096 + repli', aiSrc.includes('loadDev')&&aiSrc.includes('[4096, 2048, 1024]'));
   t('mode dev : sortie 600, température 0,15', aiSrc.includes('max_tokens: 600')&&aiSrc.includes('temperature: 0.15'));
   t('conversation inchangée : 120 tokens, 0,3', aiSrc.includes('max_tokens: 120')&&aiSrc.includes('temperature: 0.3'));
-  t('panneau Agent développeur présent', htmlSrc.includes('devPlan')&&htmlSrc.includes('dev-engine.js?v=45'));
-  t('version v45 affichée', htmlSrc.includes('Version : v45'));
+  t('panneau Agent développeur présent', htmlSrc.includes('devPlan')&&htmlSrc.includes('dev-engine.js?v=46'));
+  t('version v46 affichée', htmlSrc.includes('Version : v46'));
   const sample='function addition(a, b) {\n  return a - b;\n}\nfunction zero() { return 0; }\n';
   const tasks=Dev.decomposeDevMission('Corrige le bug dans addition','exemple.js');
   t('décomposition micro-tâches typées + critères', tasks.length===3&&tasks.every(x=>x.critere));
@@ -164,5 +164,73 @@ t('fallback q4f32', ai.includes('q4f32_1-MLC'));
     aiSrc2.includes('releaseModelInBackground')&&aiSrc2.includes('pagehide')&&aiSrc2.includes('resumeOnVisible'));
   t('correctif 4 : jamais pendant génération', aiSrc2.includes('status !== "ready" || generating'));
   console.log('\nRésultat LOT 11 : '+pass+' réussis, '+fail+' échoués');
+  if(fail>0)process.exitCode=1;
+})();
+
+/* ===== LOT 12 : v46 anomalie étapes + Lot 2 index GitHub ===== */
+(async()=>{
+  const Dev=require('../dev-engine.js');
+  const GH=require('../github.js');
+  const appSrc=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+  const htmlSrc=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+  /* Anomalie capture 22:14 : scénario complet proposer simulé → approuver
+     → étapes 2/3 cochées → reprise → état restauré ; re-décomposer conserve. */
+  const store={}; const fake={getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=v;},removeItem:k=>{delete store[k];}};
+  const code='function addition(a, b) { return a - b; }';
+  let st=Dev.redecomposePreserving(null,'Corrige le bug dans addition','exemple.js',code).state;
+  const sim=async()=>'{"type":"remplacer","fichier":"exemple.js","ancre":"return a - b;","nouveau":"return a + b;","raison":"bug"}';
+  const r=await Dev.runMicroTask(st.tasks[1],'exemple.js',st.content,sim);
+  st.tasks[1].etat='propose';
+  st.proposal={result:r.result,diff:r.diff,op:r.op,label:'🟡 Proposition validée',taskId:'t2'};
+  Dev.saveMission(st,fake);
+  const resumed=Dev.loadMission(fake);
+  t('anomalie : reprise avec proposition avant approbation', !!resumed.proposal&&resumed.tasks[1].etat==='propose');
+  t('anomalie : approbation coche étapes 2 et 3', Dev.approveProposal(resumed)===true&&
+    resumed.content.includes('a + b')&&resumed.tasks[1].etat==='applique'&&resumed.tasks[2].etat==='applique'&&
+    /OK/.test(resumed.lastVerification));
+  Dev.saveMission(resumed,fake);
+  const restored=Dev.loadMission(fake);
+  t('anomalie : état restauré après reprise (étapes cochées, code corrigé)',
+    restored.tasks.every(x=>x.etat==='applique')&&restored.content.includes('a + b'));
+  const again=Dev.redecomposePreserving(restored,'Corrige le bug dans addition','exemple.js',restored.content);
+  t('anomalie : re-décomposer la même mission conserve l\'avancement',
+    again.preserved===true&&again.state.tasks.every(x=>x.etat==='applique'));
+  const changed=Dev.redecomposePreserving(restored,'Corrige le bug dans addition','exemple.js','function addition(a,b){return a*b;}');
+  t('anomalie : code modifié à la main = nouvelle décomposition', changed.preserved===false&&changed.state.tasks[1].etat==='a_faire');
+  /* Index sur dépôt d'exemple simulé */
+  const tree={user:'BERRY93400',repo:'DEMO',branch:'main',truncated:false,files:[
+    {path:'index.html',size:300},{path:'app.js',size:900},{path:'dev-engine.js',size:700},
+    {path:'README.md',size:200},{path:'icon.png',size:50000}]};
+  const contents={
+    'index.html':'<!DOCTYPE html>\n<script src="dev-engine.js?v=46"></script>\n<script src="app.js?v=46"></script>',
+    'app.js':'// Application principale\nfunction addition(a,b){return a+b;}\nfunction gererMemoire(){return 1;}',
+    'dev-engine.js':'// Moteur agent développeur\nfunction decomposeDevMission(m){return [];}',
+    'README.md':'# Démo\nProjet de démonstration local.'};
+  const idx=GH.buildIndex(tree,contents);
+  t('index : entrées + langages', idx.entries.length===5&&idx.entries[1].lang==='JavaScript');
+  t('index : fonctions détectées', idx.entries[1].functions.includes('addition')&&idx.entries[1].functions.includes('gererMemoire'));
+  t('index : relations résolues', idx.entries[0].relations.includes('app.js')&&idx.entries[0].relations.includes('dev-engine.js'));
+  t('index : binaire sans contenu', idx.entries[4].content===null&&idx.entries[4].text===false);
+  t('architecture : rapport complet', /5 fichiers/.test(GH.architectureReport(idx))&&GH.architectureReport(idx).includes('index.html → app.js'));
+  const hits=GH.searchIndex(idx,'mémoire');
+  t('recherche « où est gérée X » cite le fichier', hits.length>0&&hits[0].path==='app.js');
+  const ctx=GH.contextFromIndex(idx,'corrige addition',700);
+  t('contexte index budgété avec signatures', ctx.includes('app.js')&&ctx.includes('addition')&&ctx.length<=700*3.5);
+  t('index persisté et relu', GH.saveIndex(idx,fake)===true&&GH.loadIndex(fake).entries.length===5);
+  /* Arbre via fetch simulé + cache + limite */
+  let calls=0;
+  const fakeFetch=async url=>{calls++;
+    const body=url.includes('/git/trees/')?{truncated:false,tree:[{type:'blob',path:'app.js',size:10},{type:'tree',path:'tests'}]}
+      :{default_branch:'main'};
+    return {ok:true,status:200,headers:{get:h=>h==='x-ratelimit-remaining'?'57':null},json:async()=>body,text:async()=>''};};
+  const t1=await GH.fetchTree('BERRY93400','DEMO',{fetchFn:fakeFetch,storage:fake});
+  const t2=await GH.fetchTree('BERRY93400','DEMO',{fetchFn:fakeFetch,storage:fake});
+  t('arbre récursif lu (2 appels) puis cache local', t1.files.length===1&&t1.branch==='main'&&t2.fromCache===true&&calls===2);
+  const limited=async()=>({ok:false,status:403,headers:{get:h=>h==='x-ratelimit-reset'?String(Math.floor(Date.now()/1000)+600):null},json:async()=>({}),text:async()=>''});
+  let limitMsg='';
+  try{await GH.fetchTree('X','Y',{fetchFn:limited,storage:fake,force:true});}catch(e){limitMsg=e.message;}
+  t('limite GitHub : message clair avec heure de reprise', /Limite GitHub atteinte/.test(limitMsg));
+  t('panneau index présent, lecture seule', htmlSrc.includes('ghIndex')&&htmlSrc.includes('github.js?v=46')&&!/Authorization/.test(appSrc));
+  console.log('\nRésultat LOT 12 : '+pass+' réussis, '+fail+' échoués');
   if(fail>0)process.exitCode=1;
 })();

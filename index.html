@@ -11,7 +11,7 @@
 <title>TON-DOT — Assistant personnel</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-photo-192.png">
-<link rel="stylesheet" href="style.css?v=45">
+<link rel="stylesheet" href="style.css?v=46">
 </head>
 <body>
 <header>
@@ -157,7 +157,7 @@
 <section class="view" id="view-assistant" style="display:none">
   <section class="card">
     <h2>🧠 IA locale (modèle sur l'appareil)</h2>
-    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v45 · build 2026-12-12 21:41</p>
+    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v46 · build 2026-12-12 22:17</p>
     <p class="empty" id="aiStorage" style="margin-top:2px">Stockage : —</p>
     <p class="empty" id="aiWebgpu" style="margin-top:2px">WebGPU : vérification…</p>
     <div id="aiJournal" class="empty" style="margin-top:6px;white-space:pre-line;font-size:12px;min-height:18px"></div>
@@ -209,7 +209,7 @@
     </div>
   </section>
   <section class="card">
-    <h2>🛠️ Agent développeur (Lot 1, local)</h2>
+    <h2>🛠️ Agent développeur (Lots 1-2, local)</h2>
     <p class="empty">Mission de code sur une <strong>copie locale</strong> : découpage en micro-tâches, proposition validée par le moteur (ancre exacte, syntaxe, aucun secret), diff affiché. <strong>Rien n'est appliqué sans ton approbation, aucune écriture GitHub.</strong> Génération : modèle qualité 1,5 Md requis.</p>
     <input class="action-input" id="devMission" placeholder="Mission : ex. corrige le bug dans addition" maxlength="300" style="width:100%">
     <div class="row" style="margin-top:8px">
@@ -244,7 +244,17 @@
       <button class="ghost small" id="ghRepos">📦 Dépôts</button>
       <button class="ghost small" id="ghRead">📖 Lire le fichier</button>
       <button class="ghost small" id="ghCommit">📝 Préparer un commit</button>
+      <button class="ghost small" id="ghIndex">🌳 Indexer le dépôt</button>
     </div>
+    <div class="row" style="margin-top:8px">
+      <input class="action-input" id="ghQuery" placeholder="Où est géré… ? (ex. mémoire, WebGPU)">
+      <button class="ghost small" id="ghWhere">🔎 Chercher dans l'index</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <select class="action-input" id="ghFileSelect" style="flex:1"></select>
+      <button class="ghost small" id="ghLoadDev">⬇️ Charger dans l'Agent développeur</button>
+    </div>
+    <p class="empty" style="margin-top:6px">Index de projet 100 % local (arbre complet, fonctions, relations), lecture seule sans token, cache 1 h pour respecter la limite GitHub (60 requêtes/heure).</p>
     <pre id="ghResult" class="empty" style="white-space:pre-wrap;margin-top:8px"></pre>
   </section>
   <section class="card">
@@ -360,8 +370,9 @@
 </nav>
 
 <footer>TON-DOT Finale + IA locale — tes données restent sur ton appareil, aucun compte, aucun coût.</footer>
-<script src="ai.js?v=45" defer></script>
-<script src="dev-engine.js?v=45" defer></script>
-<script src="app.js?v=45" defer></script>
+<script src="ai.js?v=46" defer></script>
+<script src="dev-engine.js?v=46" defer></script>
+<script src="github.js?v=46" defer></script>
+<script src="app.js?v=46" defer></script>
 </body>
 </html>

@@ -219,7 +219,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
 <section class="view" id="view-assistant" style="display:none">
   <section class="card">
     <h2>🧠 IA locale (modèle sur l'appareil)</h2>
-    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v45 · build 2026-12-12 21:41</p>
+    <p class="empty" id="aiVersion" style="margin-top:4px">Version : v46 · build 2026-12-12 22:17</p>
     <p class="empty" id="aiStorage" style="margin-top:2px">Stockage : —</p>
     <p class="empty" id="aiWebgpu" style="margin-top:2px">WebGPU : vérification…</p>
     <div id="aiJournal" class="empty" style="margin-top:6px;white-space:pre-line;font-size:12px;min-height:18px"></div>
@@ -271,7 +271,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
     </div>
   </section>
   <section class="card">
-    <h2>🛠️ Agent développeur (Lot 1, local)</h2>
+    <h2>🛠️ Agent développeur (Lots 1-2, local)</h2>
     <p class="empty">Mission de code sur une <strong>copie locale</strong> : découpage en micro-tâches, proposition validée par le moteur (ancre exacte, syntaxe, aucun secret), diff affiché. <strong>Rien n'est appliqué sans ton approbation, aucune écriture GitHub.</strong> Génération : modèle qualité 1,5 Md requis.</p>
     <input class="action-input" id="devMission" placeholder="Mission : ex. corrige le bug dans addition" maxlength="300" style="width:100%">
     <div class="row" style="margin-top:8px">
@@ -306,7 +306,17 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
       <button class="ghost small" id="ghRepos">📦 Dépôts</button>
       <button class="ghost small" id="ghRead">📖 Lire le fichier</button>
       <button class="ghost small" id="ghCommit">📝 Préparer un commit</button>
+      <button class="ghost small" id="ghIndex">🌳 Indexer le dépôt</button>
     </div>
+    <div class="row" style="margin-top:8px">
+      <input class="action-input" id="ghQuery" placeholder="Où est géré… ? (ex. mémoire, WebGPU)">
+      <button class="ghost small" id="ghWhere">🔎 Chercher dans l'index</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <select class="action-input" id="ghFileSelect" style="flex:1"></select>
+      <button class="ghost small" id="ghLoadDev">⬇️ Charger dans l'Agent développeur</button>
+    </div>
+    <p class="empty" style="margin-top:6px">Index de projet 100 % local (arbre complet, fonctions, relations), lecture seule sans token, cache 1 h pour respecter la limite GitHub (60 requêtes/heure).</p>
     <pre id="ghResult" class="empty" style="white-space:pre-wrap;margin-top:8px"></pre>
   </section>
   <section class="card">
@@ -974,7 +984,7 @@ window.TonDotAI = (function () {
 
 </script>
 <script>
-/* TON-DOT v45 — Moteur agent développeur, Lot 1 (100 % local, aucune écriture GitHub).
+/* TON-DOT v46 — Moteur agent développeur, Lots 1-2 (100 % local, aucune écriture GitHub).
    Principe : le modèle propose, le code dispose. Le modèle ne produit jamais un
    fichier libre : uniquement une opération JSON structurée (ancre exacte +
    remplacement), validée ici par du code déterministe avant tout affichage.
@@ -1269,7 +1279,7 @@ window.TonDotAI = (function () {
   }
 
   /* ---------- prompt contraint pour le modèle ---------- */
-  function buildPrompt(task, filename, contextText, previousError) {
+  function buildPrompt(task, filename, contextText, previousError, extraContext) {
     var system = "Tu es un ouvrier de code encadré. Tu réponds UNIQUEMENT par un objet JSON, sans texte autour. " +
       "Formats acceptés : " +
       '{"type":"remplacer","fichier":"' + filename + '","ancre":"<texte EXACT copié du fichier>","nouveau":"<remplacement>","raison":"<courte>"} ' +
@@ -1277,7 +1287,9 @@ window.TonDotAI = (function () {
       'ou {"type":"ajouter_fin","fichier":"' + filename + '","code":"<nouveau code>","raison":"<courte>"}. ' +
       "L'ancre doit être recopiée caractère pour caractère et n'apparaître qu'une fois. " +
       "Code court (moins de 40 lignes), aucun secret, aucune clé. Si tu ne sais pas, réponds {\"type\":\"impossible\",\"raison\":\"...\"}.";
-    var user = "Mission : " + task.objectif + "\nFichier : " + filename + "\n--- CONTENU ---\n" + contextText + "\n--- FIN ---";
+    var user = "Mission : " + task.objectif + "\nFichier : " + filename +
+      (extraContext ? "\n--- INDEX DU PROJET (signatures voisines) ---\n" + extraContext : "") +
+      "\n--- CONTENU ---\n" + contextText + "\n--- FIN ---";
     if (previousError) user += "\nTa proposition précédente a été rejetée : " + previousError + "\nCorrige et renvoie uniquement le JSON.";
     return [{ role: "system", content: system }, { role: "user", content: user }];
   }
@@ -1286,14 +1298,14 @@ window.TonDotAI = (function () {
      generateFn(messages) -> Promise<string> : injectée (modèle réel dans
      l'app, simulée et étiquetée dans les tests). Aucune application ici :
      retourne la proposition validée + diff, à approuver par Broklin. */
-  async function runMicroTask(task, filename, fileContent, generateFn, onStep) {
+  async function runMicroTask(task, filename, fileContent, generateFn, onStep, extraContext) {
     var ctx = selectContext(fileContent, task.objectif);
     var lastError = null;
     for (var attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       task.essais = attempt;
       if (onStep) onStep("essai " + attempt + "/" + MAX_ATTEMPTS);
       var raw;
-      try { raw = await generateFn(buildPrompt(task, filename, ctx.text, lastError)); }
+      try { raw = await generateFn(buildPrompt(task, filename, ctx.text, lastError, extraContext)); }
       catch (e) { return { ok: false, attempts: attempt, errors: ["génération impossible : " + (e && e.message || e)] }; }
       var op = extractJson(raw);
       if (op && op.type === "impossible")
@@ -1339,15 +1351,43 @@ window.TonDotAI = (function () {
   /* v45 correctif 2 (logique pure, testable) : approbation = écrire la copie
      modifiée, cocher l'étape proposée et la vérification, effacer la
      proposition. L'appelant persiste l'état IMMÉDIATEMENT après, avant
-     tout affichage ou analyse. Retourne false si rien à approuver. */
+     tout affichage ou analyse. Retourne false si rien à approuver.
+     v46 (anomalie capture 22:14) : l'étape visée est retrouvée par son id
+     (proposal.taskId) même si son état n'est plus « propose » après une
+     reprise, et l'étape [verifier] n'est cochée qu'après contrôle statique
+     réel du résultat (syntaxe + aucun secret) ; sinon elle passe « echoue »
+     et le détail est conservé dans state.lastVerification. */
   function approveProposal(state) {
     if (!state || !validProposal(state.proposal)) return false;
+    var taskId = state.proposal.taskId;
     state.content = state.proposal.result;
+    var syn = /\.js$/i.test(state.filename || "") ? checkSyntax(state.content) : { ok: true, errors: [] };
+    var secret = detectSecret(state.content);
+    var verified = syn.ok && !secret;
+    state.lastVerification = verified
+      ? "syntaxe et secrets : OK après application"
+      : "échec vérification : " + syn.errors.concat(secret ? [secret] : []).join(" ; ");
     state.tasks.forEach(function (t) {
-      if (t.etat === "propose" || t.type === "verifier") t.etat = "applique";
+      if (t.id === taskId || t.etat === "propose") t.etat = "applique";
+      else if (t.type === "verifier") t.etat = verified ? "applique" : "echoue";
     });
     state.proposal = null;
     return true;
+  }
+  /* v46 (anomalie capture 22:14) : re-cliquer « Décomposer » sur la même
+     mission ne doit pas effacer l'avancement (étapes cochées, proposition).
+     Même mission + même fichier + même code → état conservé tel quel.
+     Code modifié à la main → nouvelle décomposition, proposition écartée
+     (elle visait l'ancien code). Mission différente → nouvelle mission. */
+  function redecomposePreserving(state, mission, filename, content) {
+    if (state && state.mission === mission && state.filename === filename &&
+        state.content === content && Array.isArray(state.tasks)) {
+      return { state: state, preserved: true };
+    }
+    var tasks = decomposeDevMission(mission, filename);
+    tasks[0].etat = "applique"; /* analyse statique immédiate */
+    return { state: { mission: mission, filename: filename, content: content,
+                      proposal: null, tasks: tasks }, preserved: false };
   }
   function clearMission(storage) {
     try { (storage || global.localStorage).removeItem(STORAGE_KEY); } catch (e) {}
@@ -1364,9 +1404,296 @@ window.TonDotAI = (function () {
     estimateTokens: estimateTokens, selectContext: selectContext,
     buildPrompt: buildPrompt, runMicroTask: runMicroTask,
     saveMission: saveMission, loadMission: loadMission, clearMission: clearMission,
-    validProposal: validProposal, approveProposal: approveProposal
+    validProposal: validProposal, approveProposal: approveProposal,
+    redecomposePreserving: redecomposePreserving
   };
   global.TonDotDev = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+/* TON-DOT v46 — Lot 2 : lecture GitHub complète + index de projet local.
+   Lecture seule, aucun token, dépôts publics, API publique GitHub.
+   Limite non authentifiée ~60 requêtes/heure : cache local (1 h) pour
+   l'arbre et les fichiers, lecture des fichiers via raw.githubusercontent
+   (hors quota API), messages clairs si la limite est atteinte.
+   Aucune écriture, aucun secret, index stocké uniquement sur l'appareil. */
+(function (global) {
+  "use strict";
+
+  var API = "https://api.github.com";
+  var RAW = "https://raw.githubusercontent.com";
+  var CACHE_KEY = "tondot-gh-cache";
+  var INDEX_KEY = "tondot-gh-index";
+  var CACHE_TTL_MS = 60 * 60 * 1000;
+  var MAX_INDEX_FILE_CHARS = 60000;   /* contenu conservé par fichier */
+  var MAX_INDEX_TOTAL_CHARS = 1500000; /* plafond localStorage prudent */
+  var TEXT_EXT = /\.(js|mjs|html|css|py|json|md|txt|yml|yaml|toml|sh|ts|tsx|jsx|php|rb|go|rs|java|c|h|cpp|sql|xml|svg|webmanifest)$/i;
+
+  function now() { return Date.now(); }
+  function storageOf(s) { return s || global.localStorage; }
+
+  /* ---------- cache local (arbre + fichiers), TTL 1 h ---------- */
+  function readCache(storage) {
+    try {
+      var raw = storageOf(storage).getItem(CACHE_KEY);
+      var c = raw ? JSON.parse(raw) : null;
+      return c && typeof c === "object" ? c : {};
+    } catch (e) { return {}; }
+  }
+  function writeCache(cache, storage) {
+    try { storageOf(storage).setItem(CACHE_KEY, JSON.stringify(cache)); } catch (e) { /* quota : cache optionnel */ }
+  }
+  function cacheGet(key, storage) {
+    var e = readCache(storage)[key];
+    return e && now() - e.at < CACHE_TTL_MS ? e.data : null;
+  }
+  function cacheSet(key, data, storage) {
+    var c = readCache(storage);
+    c[key] = { at: now(), data: data };
+    writeCache(c, storage);
+  }
+
+  /* ---------- appels API lecture seule, limite gérée honnêtement ---------- */
+  async function apiGet(path, fetchFn) {
+    var r = await (fetchFn || global.fetch)(API + path, {
+      headers: { "Accept": "application/vnd.github+json" }
+    });
+    var remaining = r.headers && r.headers.get ? r.headers.get("x-ratelimit-remaining") : null;
+    if (r.status === 403 || r.status === 429) {
+      var reset = r.headers && r.headers.get ? r.headers.get("x-ratelimit-reset") : null;
+      var when = reset ? new Date(Number(reset) * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : null;
+      throw new Error("Limite GitHub atteinte (60 requêtes/heure sans compte). " +
+        (when ? "Réessaie après " + when + ". " : "Réessaie dans quelques minutes. ") +
+        "L'index déjà chargé reste utilisable hors ligne.");
+    }
+    if (r.status === 404) throw new Error("Dépôt introuvable ou privé (lecture publique uniquement, aucun token).");
+    if (!r.ok) throw new Error("GitHub a répondu " + r.status + ".");
+    var data = await r.json();
+    return { data: data, remaining: remaining === null ? null : Number(remaining) };
+  }
+
+  /* Arbre complet récursif du dépôt (branche par défaut). 2 appels API,
+     mis en cache 1 h. Retourne {user, repo, branch, truncated, files:[{path,size}]} */
+  async function fetchTree(user, repo, opts) {
+    opts = opts || {};
+    var key = "tree:" + user + "/" + repo;
+    if (!opts.force) {
+      var hit = cacheGet(key, opts.storage);
+      if (hit) return Object.assign({ fromCache: true }, hit);
+    }
+    var meta = await apiGet("/repos/" + encodeURIComponent(user) + "/" + encodeURIComponent(repo), opts.fetchFn);
+    var branch = meta.data.default_branch || "main";
+    var tree = await apiGet("/repos/" + encodeURIComponent(user) + "/" + encodeURIComponent(repo) +
+      "/git/trees/" + encodeURIComponent(branch) + "?recursive=1", opts.fetchFn);
+    var files = (tree.data.tree || [])
+      .filter(function (e) { return e.type === "blob"; })
+      .map(function (e) { return { path: e.path, size: e.size || 0 }; });
+    var out = { user: user, repo: repo, branch: branch, truncated: !!tree.data.truncated,
+                files: files, remaining: tree.remaining };
+    cacheSet(key, out, opts.storage);
+    return Object.assign({ fromCache: false }, out);
+  }
+
+  /* Contenu texte d'un fichier via raw (hors quota API), cache 1 h. */
+  async function fetchFile(user, repo, branch, path, opts) {
+    opts = opts || {};
+    var key = "file:" + user + "/" + repo + "@" + branch + ":" + path;
+    if (!opts.force) {
+      var hit = cacheGet(key, opts.storage);
+      if (hit !== null && hit !== undefined) return { text: hit, fromCache: true };
+    }
+    var url = RAW + "/" + encodeURIComponent(user) + "/" + encodeURIComponent(repo) + "/" +
+      encodeURIComponent(branch) + "/" + path.split("/").map(encodeURIComponent).join("/");
+    var r = await (opts.fetchFn || global.fetch)(url);
+    if (!r.ok) throw new Error("Fichier illisible (" + r.status + ") : " + path);
+    var text = await r.text();
+    if (text.length <= MAX_INDEX_FILE_CHARS) cacheSet(key, text, opts.storage);
+    return { text: text, fromCache: false };
+  }
+
+  /* ---------- index local déterministe (sans modèle) ---------- */
+  function langOf(path) {
+    var m = path.toLowerCase().match(/\.([a-z0-9]+)$/);
+    if (!m) return "autre";
+    var map = { js: "JavaScript", mjs: "JavaScript", ts: "TypeScript", html: "HTML", css: "CSS",
+      py: "Python", json: "JSON", md: "Markdown", txt: "Texte", yml: "YAML", yaml: "YAML",
+      sh: "Shell", webmanifest: "JSON", svg: "SVG", xml: "XML" };
+    return map[m[1]] || m[1];
+  }
+  function extractFunctions(content) {
+    var names = [], seen = {};
+    var re = /(?:function\s+([A-Za-z_$][\w$]*)|(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function|\([^)]*\)\s*=>)|class\s+([A-Za-z_$][\w$]*)|def\s+([A-Za-z_]\w*))/g;
+    var m;
+    while ((m = re.exec(content)) !== null) {
+      var name = m[1] || m[2] || m[3] || m[4];
+      if (name && !seen[name]) { seen[name] = true; names.push(name); }
+      if (names.length >= 80) break;
+    }
+    return names;
+  }
+  /* Relations : import/require/script src/link href résolus vers l'arbre. */
+  function extractRelations(path, content, knownPaths) {
+    var refs = [], seen = {};
+    var re = /(?:from\s+|require\(\s*|import\s+|src=|href=)["']([^"']+)["']/g;
+    var dir = path.indexOf("/") >= 0 ? path.slice(0, path.lastIndexOf("/")) : "";
+    var m;
+    while ((m = re.exec(content)) !== null) {
+      var ref = m[1].split("?")[0];
+      if (/^https?:\/\//.test(ref) || ref.indexOf("data:") === 0) continue;
+      var parts = (dir ? dir.split("/") : []).concat(ref.split("/"));
+      var out = [];
+      parts.forEach(function (p) {
+        if (p === "." || p === "") return;
+        if (p === "..") out.pop(); else out.push(p);
+      });
+      var resolved = out.join("/");
+      if (knownPaths[resolved] && resolved !== path && !seen[resolved]) {
+        seen[resolved] = true; refs.push(resolved);
+      }
+    }
+    return refs;
+  }
+  function summarize(path, content) {
+    var lines = content.split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
+    for (var i = 0; i < Math.min(lines.length, 12); i++) {
+      var l = lines[i].replace(/^(\/\/+|\/\*+|\*+|#+|<!--|--+)\s*/, "").replace(/(\*\/|-->)\s*$/, "").trim();
+      if (l.length >= 12 && !/^(use strict|<!DOCTYPE|<html|<head|import |from |const |let |var )/.test(l))
+        return l.slice(0, 140);
+    }
+    return "";
+  }
+
+  /* Construit l'index depuis l'arbre + contenus texte fournis
+     ({path: content}). Les fichiers sans contenu restent en métadonnées. */
+  function buildIndex(treeInfo, contents) {
+    contents = contents || {};
+    var known = {};
+    treeInfo.files.forEach(function (f) { known[f.path] = true; });
+    var total = 0;
+    var entries = treeInfo.files.map(function (f) {
+      var content = typeof contents[f.path] === "string" ? contents[f.path] : null;
+      var keep = null;
+      if (content !== null && content.length <= MAX_INDEX_FILE_CHARS &&
+          total + content.length <= MAX_INDEX_TOTAL_CHARS) {
+        keep = content; total += content.length;
+      }
+      return {
+        path: f.path, size: f.size, lang: langOf(f.path),
+        text: TEXT_EXT.test(f.path),
+        functions: content ? extractFunctions(content) : [],
+        relations: content ? extractRelations(f.path, content, known) : [],
+        summary: content ? summarize(f.path, content) : "",
+        content: keep
+      };
+    });
+    return { user: treeInfo.user, repo: treeInfo.repo, branch: treeInfo.branch,
+             truncated: !!treeInfo.truncated, indexedAt: new Date().toISOString(),
+             entries: entries };
+  }
+
+  function saveIndex(index, storage) {
+    try { storageOf(storage).setItem(INDEX_KEY, JSON.stringify(index)); return true; }
+    catch (e) {
+      /* quota dépassé : réessayer sans les contenus (métadonnées seules) */
+      try {
+        var light = Object.assign({}, index, { entries: index.entries.map(function (e) {
+          return Object.assign({}, e, { content: null });
+        }) });
+        storageOf(storage).setItem(INDEX_KEY, JSON.stringify(light));
+        return true;
+      } catch (e2) { return false; }
+    }
+  }
+  function loadIndex(storage) {
+    try {
+      var raw = storageOf(storage).getItem(INDEX_KEY);
+      var idx = raw ? JSON.parse(raw) : null;
+      return idx && Array.isArray(idx.entries) ? idx : null;
+    } catch (e) { return null; }
+  }
+  function clearIndex(storage) {
+    try { storageOf(storage).removeItem(INDEX_KEY); } catch (e) {}
+  }
+
+  /* ---------- architecture / dépendances, affichage honnête ---------- */
+  function architectureReport(index) {
+    var byLang = {}, totalSize = 0, edges = 0, withContent = 0;
+    index.entries.forEach(function (e) {
+      byLang[e.lang] = (byLang[e.lang] || 0) + 1;
+      totalSize += e.size || 0;
+      edges += e.relations.length;
+      if (e.content !== null && e.content !== undefined) withContent++;
+    });
+    var langs = Object.keys(byLang).sort(function (a, b) { return byLang[b] - byLang[a]; })
+      .map(function (l) { return l + " (" + byLang[l] + ")"; }).join(", ");
+    var biggest = index.entries.slice().sort(function (a, b) { return b.size - a.size; }).slice(0, 5)
+      .map(function (e) { return "• " + e.path + " — " + Math.round(e.size / 102.4) / 10 + " Ko" +
+        (e.summary ? " : " + e.summary : ""); }).join("\n");
+    var entryPoints = index.entries.filter(function (e) {
+      return /(^|\/)(index\.html|main\.[a-z]+|app\.js|README\.md)$/i.test(e.path);
+    }).map(function (e) { return e.path; });
+    var deps = [];
+    index.entries.forEach(function (e) {
+      e.relations.forEach(function (r) { deps.push("• " + e.path + " → " + r); });
+    });
+    return "📦 " + index.user + "/" + index.repo + " (" + index.branch + ") — " +
+      index.entries.length + " fichiers, " + Math.round(totalSize / 102.4) / 10 + " Ko" +
+      (index.truncated ? " ⚠️ arbre tronqué par GitHub" : "") + "\n" +
+      "Langages : " + langs + "\n" +
+      "Contenus indexés localement : " + withContent + "/" + index.entries.length + " fichiers\n" +
+      (entryPoints.length ? "Points d'entrée : " + entryPoints.join(", ") + "\n" : "") +
+      "Plus gros fichiers :\n" + biggest + "\n" +
+      "Relations détectées (" + edges + ") :\n" + (deps.slice(0, 20).join("\n") || "• aucune détectée") +
+      (deps.length > 20 ? "\n… et " + (deps.length - 20) + " autres" : "");
+  }
+
+  /* « Où est gérée X ? » : classement déterministe, fichiers cités. */
+  function fold(s) { return (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+  function searchIndex(index, query) {
+    var words = fold(query).match(/[a-z0-9_]{3,}/g) || [];
+    if (!words.length) return [];
+    return index.entries.map(function (e) {
+      var score = 0, hits = [];
+      words.forEach(function (w) {
+        if (fold(e.path).indexOf(w) !== -1) { score += 3; hits.push("chemin"); }
+        e.functions.forEach(function (fn) {
+          if (fold(fn).indexOf(w) !== -1) { score += 4; hits.push("fonction " + fn + "()"); }
+        });
+        if (e.summary && fold(e.summary).indexOf(w) !== -1) { score += 1; hits.push("résumé"); }
+        if (e.content && fold(e.content).indexOf(w) !== -1) score += 1;
+      });
+      return { path: e.path, score: score, hits: hits.slice(0, 4) };
+    }).filter(function (r) { return r.score > 0; })
+      .sort(function (a, b) { return b.score - a.score; }).slice(0, 8);
+  }
+
+  /* Contexte budgété depuis l'index : signatures voisines pour une mission. */
+  function contextFromIndex(index, mission, budgetTokens) {
+    budgetTokens = budgetTokens || 700;
+    var maxChars = Math.floor(budgetTokens * 3.5);
+    var ranked = searchIndex(index, mission);
+    var lines = ["Projet " + index.user + "/" + index.repo + " (" + index.entries.length + " fichiers indexés)."];
+    var used = lines[0].length;
+    ranked.forEach(function (r) {
+      var e = index.entries.filter(function (x) { return x.path === r.path; })[0];
+      if (!e) return;
+      var line = "- " + e.path + (e.functions.length ? " : " + e.functions.slice(0, 12).join(", ") : "") +
+        (e.relations.length ? " [→ " + e.relations.join(", ") + "]" : "");
+      if (used + line.length + 1 <= maxChars) { lines.push(line); used += line.length + 1; }
+    });
+    return lines.length > 1 ? lines.join("\n") : "";
+  }
+
+  var api = {
+    fetchTree: fetchTree, fetchFile: fetchFile, buildIndex: buildIndex,
+    saveIndex: saveIndex, loadIndex: loadIndex, clearIndex: clearIndex,
+    architectureReport: architectureReport, searchIndex: searchIndex,
+    contextFromIndex: contextFromIndex, extractFunctions: extractFunctions,
+    extractRelations: extractRelations, langOf: langOf, TEXT_EXT: TEXT_EXT
+  };
+  global.TonDotGitHub = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
 
@@ -2427,6 +2754,66 @@ $("codeFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=
 $("ghRepos").onclick=async()=>{const u=$("ghUser").value.trim();if(!u)return;try{const repos=await githubRepos(u);$("ghResult").textContent=repos.slice(0,15).map(r=>r.name+" ("+(r.language||"?")+", ★"+r.stargazers_count+")").join("\n")||"Aucun dépôt public.";}catch(err){$("ghResult").textContent="❌ "+err.message;}};
 $("ghRead").onclick=async()=>{const u=$("ghUser").value.trim(),r=$("ghRepo").value.trim(),p=$("ghPath").value.trim()||"README.md";if(!u||!r)return;try{const t=await githubFile(u,r,p);$("ghResult").textContent=t.slice(0,1500);$("codeInput").value=t;}catch(err){$("ghResult").textContent="❌ "+err.message;}};
 $("ghCommit").onclick=()=>{const r=$("ghRepo").value.trim()||"(dépôt)",p=$("ghPath").value.trim()||"README.md",c=$("ghChange").value.trim()||"Mise à jour";chatAdd("bot",prepareCommit(r,p,c));};
+/* ===== v46 Lot 2 : index de projet GitHub (lecture seule, cache local) ===== */
+(function(){
+  if(typeof document==="undefined"||!$("ghIndex")||!window.TonDotGitHub)return;
+  const out=t=>{$("ghResult").textContent=t;};
+  function fillFiles(idx){
+    const sel=$("ghFileSelect");sel.innerHTML="";
+    idx.entries.filter(e=>e.text).forEach(e=>{
+      const o=document.createElement("option");o.value=e.path;
+      o.textContent=e.path+" ("+Math.round(e.size/102.4)/10+" Ko)";sel.appendChild(o);
+    });
+  }
+  const savedIdx=TonDotGitHub.loadIndex();
+  if(savedIdx){fillFiles(savedIdx);
+    out("📦 Index local chargé : "+savedIdx.user+"/"+savedIdx.repo+" ("+savedIdx.entries.length+" fichiers, indexé le "+String(savedIdx.indexedAt).slice(0,16).replace("T"," ")+"). Utilisable hors ligne.");}
+  $("ghIndex").onclick=async()=>{
+    const u=$("ghUser").value.trim(),r=$("ghRepo").value.trim();
+    if(!u||!r){out("Écris l'utilisateur et le dépôt (ex. BERRY93400 / TON-DON).");return;}
+    out("⏳ Lecture de l'arbre complet de "+u+"/"+r+" (lecture seule, aucun token)…");
+    try{
+      const tree=await TonDotGitHub.fetchTree(u,r);
+      const textFiles=tree.files.filter(f=>TonDotGitHub.TEXT_EXT.test(f.path)&&f.size<=60000);
+      const contents={};let done=0;
+      for(const f of textFiles){
+        try{contents[f.path]=(await TonDotGitHub.fetchFile(u,r,tree.branch,f.path)).text;}catch(e){/* fichier illisible : métadonnées seules */}
+        done++;if(done%10===0)out("⏳ Indexation… "+done+"/"+textFiles.length+" fichiers texte lus.");
+      }
+      const idx=TonDotGitHub.buildIndex(tree,contents);
+      const saved=TonDotGitHub.saveIndex(idx);
+      fillFiles(idx);
+      out(TonDotGitHub.architectureReport(idx)+
+        "\n"+(tree.fromCache?"(arbre servi depuis le cache local) ":"")+
+        (tree.remaining!==null&&tree.remaining!==undefined?"Requêtes GitHub restantes cette heure : "+tree.remaining+". ":"")+
+        (saved?"Index sauvegardé sur l'appareil.":"⚠️ Index non sauvegardé (stockage plein), utilisable pour cette session."));
+    }catch(err){out("❌ "+err.message);}
+  };
+  $("ghWhere").onclick=()=>{
+    const idx=TonDotGitHub.loadIndex();
+    if(!idx){out("Indexe d'abord un dépôt avec « 🌳 Indexer le dépôt ».");return;}
+    const q=$("ghQuery").value.trim();
+    if(!q){out("Écris ce que tu cherches (ex. addition, mémoire, WebGPU).");return;}
+    const hits=TonDotGitHub.searchIndex(idx,q);
+    out(hits.length?"🔎 « "+q+" » dans "+idx.user+"/"+idx.repo+" :\n"+
+      hits.map(h=>"• "+h.path+(h.hits.length?" — "+h.hits.join(", "):"")).join("\n")
+      :"Aucun fichier de l'index ne mentionne « "+q+" ».");
+  };
+  $("ghLoadDev").onclick=async()=>{
+    const idx=TonDotGitHub.loadIndex();
+    const path=$("ghFileSelect").value;
+    if(!idx||!path){out("Indexe un dépôt puis choisis un fichier dans la liste.");return;}
+    const entry=idx.entries.find(e=>e.path===path);
+    try{
+      const text=entry&&entry.content!==null&&entry.content!==undefined?entry.content
+        :(await TonDotGitHub.fetchFile(idx.user,idx.repo,idx.branch,path)).text;
+      $("devFilename").value=path.split("/").pop();
+      $("devCode").value=text;
+      out("⬇️ « "+path+" » chargé en copie locale dans l'Agent développeur (original GitHub intact, aucune écriture). Écris ta mission puis « 🧩 Décomposer ».");
+      $("devMission").scrollIntoView({behavior:"smooth",block:"center"});
+    }catch(err){out("❌ "+err.message);}
+  };
+})();
 $("docFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const t=f.name.toLowerCase().endsWith(".pdf")?await extractPdfText(f):await f.text();$("docResult").textContent=summarizeText(t);state.notes.unshift({id:uid(),title:f.name,content:t.slice(0,5000),date:dayKey});save();chatAdd("bot","📄 Document « "+f.name+" » lu localement et ajouté à tes Notes. "+summarizeText(t));}catch(err){$("docResult").textContent="❌ Lecture impossible : "+err.message;}};
 $("chatClear").onclick=()=>{state.chatHistory=[];save();$("chatLog").innerHTML="";chatAdd("bot","Discussion effacée. Tes tâches, missions et souvenirs sont conservés.",false);};
 /* Rechargement automatique du modèle mémorisé si déjà téléchargé. */
@@ -2501,9 +2888,18 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
     const content=$("devCode").value;
     if(!mission){msg("Écris d'abord la mission.");return;}
     if(!content.trim()){msg("Colle ou importe le code de travail.");return;}
-    devState={mission:mission,filename:filename,content:content,proposal:null,
-              tasks:TonDotDev.decomposeDevMission(mission,filename)};
-    devState.tasks[0].etat="applique"; /* analyse statique immédiate */
+    /* v46 anomalie : re-décomposer la même mission conserve l'avancement
+       (étapes cochées et proposition), au lieu de repartir de zéro. */
+    const rd=TonDotDev.redecomposePreserving(devState,mission,filename,content);
+    devState=rd.state;
+    if(rd.preserved){
+      renderTasks();
+      if(devState.proposal&&TonDotDev.validProposal(devState.proposal))
+        showProposal({result:devState.proposal.result,diff:devState.proposal.diff,op:devState.proposal.op},
+          devState.proposal.label,devState.proposal.taskId);
+      msg("🧩 Mission déjà décomposée : état conservé (étapes et proposition intactes).");
+      return;
+    }
     hideProposal();renderTasks();persist();
     msg("🧩 Mission décomposée.\n"+analyzeCode(content,filename));
   };
@@ -2516,9 +2912,12 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
     const ok=await TonDotAI.loadDev();
     if(!ok){msg("⛔ Mode dev indisponible (voir journal IA ci-dessus). Rien n'a été modifié.");return;}
     msg("⏳ Génération encadrée en cours (contexte "+TonDotAI.getContextSize()+" tokens)…");
+    /* Lot 2 : signatures voisines depuis l'index de projet, si chargé. */
+    const idx=window.TonDotGitHub&&TonDotGitHub.loadIndex();
+    const extra=idx?TonDotGitHub.contextFromIndex(idx,devState.mission):"";
     const r=await TonDotDev.runMicroTask(task,devState.filename,devState.content,
       messages=>TonDotAI.generateDev(messages),
-      step=>msg("⏳ "+step));
+      step=>msg("⏳ "+step),extra||undefined);
     if(!r.ok){
       task.etat="echoue";renderTasks();persist();
       msg("❌ "+r.errors.join("\n")+"\nAucune modification appliquée.");
@@ -2551,7 +2950,7 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
     persist();
     hideProposal();renderTasks();
     $("devCopy").style.display="";
-    msg("✅ Appliqué à la copie locale seulement.\n"+analyzeCode(devState.content,devState.filename)+
+    msg("✅ Appliqué à la copie locale seulement. Vérification : "+(devState.lastVerification||"—")+"\n"+analyzeCode(devState.content,devState.filename)+
         "\nAucune écriture GitHub (lot 3, après ton autorisation).");
   };
   $("devReject").onclick=()=>{

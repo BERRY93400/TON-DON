@@ -1053,6 +1053,66 @@ $("codeFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=
 $("ghRepos").onclick=async()=>{const u=$("ghUser").value.trim();if(!u)return;try{const repos=await githubRepos(u);$("ghResult").textContent=repos.slice(0,15).map(r=>r.name+" ("+(r.language||"?")+", ★"+r.stargazers_count+")").join("\n")||"Aucun dépôt public.";}catch(err){$("ghResult").textContent="❌ "+err.message;}};
 $("ghRead").onclick=async()=>{const u=$("ghUser").value.trim(),r=$("ghRepo").value.trim(),p=$("ghPath").value.trim()||"README.md";if(!u||!r)return;try{const t=await githubFile(u,r,p);$("ghResult").textContent=t.slice(0,1500);$("codeInput").value=t;}catch(err){$("ghResult").textContent="❌ "+err.message;}};
 $("ghCommit").onclick=()=>{const r=$("ghRepo").value.trim()||"(dépôt)",p=$("ghPath").value.trim()||"README.md",c=$("ghChange").value.trim()||"Mise à jour";chatAdd("bot",prepareCommit(r,p,c));};
+/* ===== v46 Lot 2 : index de projet GitHub (lecture seule, cache local) ===== */
+(function(){
+  if(typeof document==="undefined"||!$("ghIndex")||!window.TonDotGitHub)return;
+  const out=t=>{$("ghResult").textContent=t;};
+  function fillFiles(idx){
+    const sel=$("ghFileSelect");sel.innerHTML="";
+    idx.entries.filter(e=>e.text).forEach(e=>{
+      const o=document.createElement("option");o.value=e.path;
+      o.textContent=e.path+" ("+Math.round(e.size/102.4)/10+" Ko)";sel.appendChild(o);
+    });
+  }
+  const savedIdx=TonDotGitHub.loadIndex();
+  if(savedIdx){fillFiles(savedIdx);
+    out("📦 Index local chargé : "+savedIdx.user+"/"+savedIdx.repo+" ("+savedIdx.entries.length+" fichiers, indexé le "+String(savedIdx.indexedAt).slice(0,16).replace("T"," ")+"). Utilisable hors ligne.");}
+  $("ghIndex").onclick=async()=>{
+    const u=$("ghUser").value.trim(),r=$("ghRepo").value.trim();
+    if(!u||!r){out("Écris l'utilisateur et le dépôt (ex. BERRY93400 / TON-DON).");return;}
+    out("⏳ Lecture de l'arbre complet de "+u+"/"+r+" (lecture seule, aucun token)…");
+    try{
+      const tree=await TonDotGitHub.fetchTree(u,r);
+      const textFiles=tree.files.filter(f=>TonDotGitHub.TEXT_EXT.test(f.path)&&f.size<=60000);
+      const contents={};let done=0;
+      for(const f of textFiles){
+        try{contents[f.path]=(await TonDotGitHub.fetchFile(u,r,tree.branch,f.path)).text;}catch(e){/* fichier illisible : métadonnées seules */}
+        done++;if(done%10===0)out("⏳ Indexation… "+done+"/"+textFiles.length+" fichiers texte lus.");
+      }
+      const idx=TonDotGitHub.buildIndex(tree,contents);
+      const saved=TonDotGitHub.saveIndex(idx);
+      fillFiles(idx);
+      out(TonDotGitHub.architectureReport(idx)+
+        "\n"+(tree.fromCache?"(arbre servi depuis le cache local) ":"")+
+        (tree.remaining!==null&&tree.remaining!==undefined?"Requêtes GitHub restantes cette heure : "+tree.remaining+". ":"")+
+        (saved?"Index sauvegardé sur l'appareil.":"⚠️ Index non sauvegardé (stockage plein), utilisable pour cette session."));
+    }catch(err){out("❌ "+err.message);}
+  };
+  $("ghWhere").onclick=()=>{
+    const idx=TonDotGitHub.loadIndex();
+    if(!idx){out("Indexe d'abord un dépôt avec « 🌳 Indexer le dépôt ».");return;}
+    const q=$("ghQuery").value.trim();
+    if(!q){out("Écris ce que tu cherches (ex. addition, mémoire, WebGPU).");return;}
+    const hits=TonDotGitHub.searchIndex(idx,q);
+    out(hits.length?"🔎 « "+q+" » dans "+idx.user+"/"+idx.repo+" :\n"+
+      hits.map(h=>"• "+h.path+(h.hits.length?" — "+h.hits.join(", "):"")).join("\n")
+      :"Aucun fichier de l'index ne mentionne « "+q+" ».");
+  };
+  $("ghLoadDev").onclick=async()=>{
+    const idx=TonDotGitHub.loadIndex();
+    const path=$("ghFileSelect").value;
+    if(!idx||!path){out("Indexe un dépôt puis choisis un fichier dans la liste.");return;}
+    const entry=idx.entries.find(e=>e.path===path);
+    try{
+      const text=entry&&entry.content!==null&&entry.content!==undefined?entry.content
+        :(await TonDotGitHub.fetchFile(idx.user,idx.repo,idx.branch,path)).text;
+      $("devFilename").value=path.split("/").pop();
+      $("devCode").value=text;
+      out("⬇️ « "+path+" » chargé en copie locale dans l'Agent développeur (original GitHub intact, aucune écriture). Écris ta mission puis « 🧩 Décomposer ».");
+      $("devMission").scrollIntoView({behavior:"smooth",block:"center"});
+    }catch(err){out("❌ "+err.message);}
+  };
+})();
 $("docFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const t=f.name.toLowerCase().endsWith(".pdf")?await extractPdfText(f):await f.text();$("docResult").textContent=summarizeText(t);state.notes.unshift({id:uid(),title:f.name,content:t.slice(0,5000),date:dayKey});save();chatAdd("bot","📄 Document « "+f.name+" » lu localement et ajouté à tes Notes. "+summarizeText(t));}catch(err){$("docResult").textContent="❌ Lecture impossible : "+err.message;}};
 $("chatClear").onclick=()=>{state.chatHistory=[];save();$("chatLog").innerHTML="";chatAdd("bot","Discussion effacée. Tes tâches, missions et souvenirs sont conservés.",false);};
 /* Rechargement automatique du modèle mémorisé si déjà téléchargé. */
@@ -1127,9 +1187,18 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
     const content=$("devCode").value;
     if(!mission){msg("Écris d'abord la mission.");return;}
     if(!content.trim()){msg("Colle ou importe le code de travail.");return;}
-    devState={mission:mission,filename:filename,content:content,proposal:null,
-              tasks:TonDotDev.decomposeDevMission(mission,filename)};
-    devState.tasks[0].etat="applique"; /* analyse statique immédiate */
+    /* v46 anomalie : re-décomposer la même mission conserve l'avancement
+       (étapes cochées et proposition), au lieu de repartir de zéro. */
+    const rd=TonDotDev.redecomposePreserving(devState,mission,filename,content);
+    devState=rd.state;
+    if(rd.preserved){
+      renderTasks();
+      if(devState.proposal&&TonDotDev.validProposal(devState.proposal))
+        showProposal({result:devState.proposal.result,diff:devState.proposal.diff,op:devState.proposal.op},
+          devState.proposal.label,devState.proposal.taskId);
+      msg("🧩 Mission déjà décomposée : état conservé (étapes et proposition intactes).");
+      return;
+    }
     hideProposal();renderTasks();persist();
     msg("🧩 Mission décomposée.\n"+analyzeCode(content,filename));
   };
@@ -1142,9 +1211,12 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
     const ok=await TonDotAI.loadDev();
     if(!ok){msg("⛔ Mode dev indisponible (voir journal IA ci-dessus). Rien n'a été modifié.");return;}
     msg("⏳ Génération encadrée en cours (contexte "+TonDotAI.getContextSize()+" tokens)…");
+    /* Lot 2 : signatures voisines depuis l'index de projet, si chargé. */
+    const idx=window.TonDotGitHub&&TonDotGitHub.loadIndex();
+    const extra=idx?TonDotGitHub.contextFromIndex(idx,devState.mission):"";
     const r=await TonDotDev.runMicroTask(task,devState.filename,devState.content,
       messages=>TonDotAI.generateDev(messages),
-      step=>msg("⏳ "+step));
+      step=>msg("⏳ "+step),extra||undefined);
     if(!r.ok){
       task.etat="echoue";renderTasks();persist();
       msg("❌ "+r.errors.join("\n")+"\nAucune modification appliquée.");
@@ -1177,7 +1249,7 @@ if(typeof module!=="undefined"&&module.exports){module.exports={migrate:migrate,
     persist();
     hideProposal();renderTasks();
     $("devCopy").style.display="";
-    msg("✅ Appliqué à la copie locale seulement.\n"+analyzeCode(devState.content,devState.filename)+
+    msg("✅ Appliqué à la copie locale seulement. Vérification : "+(devState.lastVerification||"—")+"\n"+analyzeCode(devState.content,devState.filename)+
         "\nAucune écriture GitHub (lot 3, après ton autorisation).");
   };
   $("devReject").onclick=()=>{

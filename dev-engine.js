@@ -1,4 +1,4 @@
-/* TON-DOT v45 — Moteur agent développeur, Lot 1 (100 % local, aucune écriture GitHub).
+/* TON-DOT v46 — Moteur agent développeur, Lots 1-2 (100 % local, aucune écriture GitHub).
    Principe : le modèle propose, le code dispose. Le modèle ne produit jamais un
    fichier libre : uniquement une opération JSON structurée (ancre exacte +
    remplacement), validée ici par du code déterministe avant tout affichage.
@@ -293,7 +293,7 @@
   }
 
   /* ---------- prompt contraint pour le modèle ---------- */
-  function buildPrompt(task, filename, contextText, previousError) {
+  function buildPrompt(task, filename, contextText, previousError, extraContext) {
     var system = "Tu es un ouvrier de code encadré. Tu réponds UNIQUEMENT par un objet JSON, sans texte autour. " +
       "Formats acceptés : " +
       '{"type":"remplacer","fichier":"' + filename + '","ancre":"<texte EXACT copié du fichier>","nouveau":"<remplacement>","raison":"<courte>"} ' +
@@ -301,7 +301,9 @@
       'ou {"type":"ajouter_fin","fichier":"' + filename + '","code":"<nouveau code>","raison":"<courte>"}. ' +
       "L'ancre doit être recopiée caractère pour caractère et n'apparaître qu'une fois. " +
       "Code court (moins de 40 lignes), aucun secret, aucune clé. Si tu ne sais pas, réponds {\"type\":\"impossible\",\"raison\":\"...\"}.";
-    var user = "Mission : " + task.objectif + "\nFichier : " + filename + "\n--- CONTENU ---\n" + contextText + "\n--- FIN ---";
+    var user = "Mission : " + task.objectif + "\nFichier : " + filename +
+      (extraContext ? "\n--- INDEX DU PROJET (signatures voisines) ---\n" + extraContext : "") +
+      "\n--- CONTENU ---\n" + contextText + "\n--- FIN ---";
     if (previousError) user += "\nTa proposition précédente a été rejetée : " + previousError + "\nCorrige et renvoie uniquement le JSON.";
     return [{ role: "system", content: system }, { role: "user", content: user }];
   }
@@ -310,14 +312,14 @@
      generateFn(messages) -> Promise<string> : injectée (modèle réel dans
      l'app, simulée et étiquetée dans les tests). Aucune application ici :
      retourne la proposition validée + diff, à approuver par Broklin. */
-  async function runMicroTask(task, filename, fileContent, generateFn, onStep) {
+  async function runMicroTask(task, filename, fileContent, generateFn, onStep, extraContext) {
     var ctx = selectContext(fileContent, task.objectif);
     var lastError = null;
     for (var attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       task.essais = attempt;
       if (onStep) onStep("essai " + attempt + "/" + MAX_ATTEMPTS);
       var raw;
-      try { raw = await generateFn(buildPrompt(task, filename, ctx.text, lastError)); }
+      try { raw = await generateFn(buildPrompt(task, filename, ctx.text, lastError, extraContext)); }
       catch (e) { return { ok: false, attempts: attempt, errors: ["génération impossible : " + (e && e.message || e)] }; }
       var op = extractJson(raw);
       if (op && op.type === "impossible")
@@ -363,15 +365,43 @@
   /* v45 correctif 2 (logique pure, testable) : approbation = écrire la copie
      modifiée, cocher l'étape proposée et la vérification, effacer la
      proposition. L'appelant persiste l'état IMMÉDIATEMENT après, avant
-     tout affichage ou analyse. Retourne false si rien à approuver. */
+     tout affichage ou analyse. Retourne false si rien à approuver.
+     v46 (anomalie capture 22:14) : l'étape visée est retrouvée par son id
+     (proposal.taskId) même si son état n'est plus « propose » après une
+     reprise, et l'étape [verifier] n'est cochée qu'après contrôle statique
+     réel du résultat (syntaxe + aucun secret) ; sinon elle passe « echoue »
+     et le détail est conservé dans state.lastVerification. */
   function approveProposal(state) {
     if (!state || !validProposal(state.proposal)) return false;
+    var taskId = state.proposal.taskId;
     state.content = state.proposal.result;
+    var syn = /\.js$/i.test(state.filename || "") ? checkSyntax(state.content) : { ok: true, errors: [] };
+    var secret = detectSecret(state.content);
+    var verified = syn.ok && !secret;
+    state.lastVerification = verified
+      ? "syntaxe et secrets : OK après application"
+      : "échec vérification : " + syn.errors.concat(secret ? [secret] : []).join(" ; ");
     state.tasks.forEach(function (t) {
-      if (t.etat === "propose" || t.type === "verifier") t.etat = "applique";
+      if (t.id === taskId || t.etat === "propose") t.etat = "applique";
+      else if (t.type === "verifier") t.etat = verified ? "applique" : "echoue";
     });
     state.proposal = null;
     return true;
+  }
+  /* v46 (anomalie capture 22:14) : re-cliquer « Décomposer » sur la même
+     mission ne doit pas effacer l'avancement (étapes cochées, proposition).
+     Même mission + même fichier + même code → état conservé tel quel.
+     Code modifié à la main → nouvelle décomposition, proposition écartée
+     (elle visait l'ancien code). Mission différente → nouvelle mission. */
+  function redecomposePreserving(state, mission, filename, content) {
+    if (state && state.mission === mission && state.filename === filename &&
+        state.content === content && Array.isArray(state.tasks)) {
+      return { state: state, preserved: true };
+    }
+    var tasks = decomposeDevMission(mission, filename);
+    tasks[0].etat = "applique"; /* analyse statique immédiate */
+    return { state: { mission: mission, filename: filename, content: content,
+                      proposal: null, tasks: tasks }, preserved: false };
   }
   function clearMission(storage) {
     try { (storage || global.localStorage).removeItem(STORAGE_KEY); } catch (e) {}
@@ -388,7 +418,8 @@
     estimateTokens: estimateTokens, selectContext: selectContext,
     buildPrompt: buildPrompt, runMicroTask: runMicroTask,
     saveMission: saveMission, loadMission: loadMission, clearMission: clearMission,
-    validProposal: validProposal, approveProposal: approveProposal
+    validProposal: validProposal, approveProposal: approveProposal,
+    redecomposePreserving: redecomposePreserving
   };
   global.TonDotDev = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
