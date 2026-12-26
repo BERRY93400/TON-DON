@@ -1,0 +1,13 @@
+name = "broklin-world-telegram"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+# Plan gratuit Cloudflare, aucune carte. Secrets via dashboard, JAMAIS ici :
+#   BOT_TOKEN (nouveau token @Broklin93world_bot, posé par Broklin en saisie sécurisée)
+#   WEBHOOK_SECRET (secret inventé par Broklin, même valeur dans setWebhook)
+#   ALLOWED_USER_ID (ID renvoyé par /start)
+# KV gratuit recommandé pour état durable (sinon mémoire éphémère, perdue au redémarrage) :
+# [[kv_namespaces]]
+# binding = "BROKLIN_KV"
+# id = "<id KV créé dans le dashboard>"
+[triggers]
+crons = ["0 7 * * *"] # rapport quotidien 07:00 UTC = 08:00 Paris (hiver)
